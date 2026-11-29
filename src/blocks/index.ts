@@ -21,6 +21,8 @@ import { sleep } from "../utils";
 // lands on it sounds for exactly this long, whatever its written value.
 const END_MARKER_MS = 350;
 
+const ONE_EACH = [StartBlock.type, StartRecordingBlock.type, StopRecordingBlock.type, StopBlock.type];
+
 export default class BlockManager {
   private blocks: IBlock[] = [];
   private initialized = false;
@@ -109,6 +111,10 @@ export default class BlockManager {
   }
 
   newBlock(type: string, opts={}) {
+    // Start, Start Recording, Stop Recording and Stop appear once; the first wins.
+    if (ONE_EACH.includes(type) && this.blocks.some(b => (<typeof Block> b.constructor).type == type)) {
+      return;
+    }
     // get most recent opts then overwrite with given opts
     opts = { ...this.getLastBlockOpts(type), ...opts };
     let block: IBlock;

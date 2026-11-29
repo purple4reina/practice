@@ -268,8 +268,8 @@ describe("stopRecordingDelay stays finite and sane across pathological click seq
     ["zero recorded beats", [START, metronomeParam(60), subdivisionParam(1, 1), RECORD, STOP, DONE]],
     ["zero-count beats block", [START, metronomeParam(60), subdivisionParam(1, 1), RECORD, beatsParam(0), STOP, DONE]],
     [
-      "paused and resumed",
-      [START, metronomeParam(60), subdivisionParam(1, 1), RECORD, beatsParam(2), STOP, pauseParam(5000), RECORD, beatsParam(2), STOP, DONE],
+      "pause inside the recording",
+      [START, metronomeParam(60), subdivisionParam(1, 1), RECORD, beatsParam(2), pauseParam(5000), beatsParam(2), STOP, DONE],
     ],
     [
       "ritardando to the slowest tempo",

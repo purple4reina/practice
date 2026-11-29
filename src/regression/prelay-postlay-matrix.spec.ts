@@ -75,19 +75,17 @@ function trailingAfterStop(bpm: number, recSub: number, playSub: number, recorde
   ];
 }
 
-// Recording paused and resumed: two separate recorded segments separated by
-// an explicit non-recorded gap (stop ... pause ... record again).
-function pausedAndResumed(bpm: number, recSub: number, playSub: number, seg1Count: number, gapMs: number, seg2Count: number): Params {
+// A Pause block inside the recording, between two runs of beats. (A take has
+// one Start Recording and one Stop Recording, so it can't stop and restart.)
+function pauseInsideRecording(bpm: number, recSub: number, playSub: number, beforeCount: number, pauseMs: number, afterCount: number): Params {
   return [
     START,
     metronomeParam(bpm),
     subdivisionParam(recSub, playSub),
     RECORD,
-    beatsParam(seg1Count),
-    STOP,
-    pauseParam(gapMs),
-    RECORD,
-    beatsParam(seg2Count),
+    beatsParam(beforeCount),
+    pauseParam(pauseMs),
+    beatsParam(afterCount),
     STOP,
     DONE,
   ];
@@ -205,9 +203,9 @@ describe("prelay/postlay invariants across block-config templates and settings",
         expectPostlayInvariant(recordClicks, settings);
       });
 
-      test("recording paused and resumed with a gap", () => {
+      test("a pause inside the recording", () => {
         const { recordClicks, settings } = buildScenario(
-          pausedAndResumed(bpm, recSub, playSub, 2, 750, 3),
+          pauseInsideRecording(bpm, recSub, playSub, 2, 750, 3),
           recordSpeed,
           latency,
         );
@@ -304,7 +302,7 @@ describe("end-to-end: first and last recorded clicks always render within the dr
     { name: "simple, normal speed", params: simple(100, 1, 1, 2, 4), recordSpeed: 1, latency: 145 },
     { name: "simple, slow speed (0.55)", params: simple(100, 4, 8, 2, 1), recordSpeed: 0.55, latency: 165 },
     { name: "trailing content after stop", params: trailingAfterStop(120, 2, 4, 3, 8), recordSpeed: 0.6, latency: 165 },
-    { name: "paused and resumed recording", params: pausedAndResumed(90, 2, 2, 2, 500, 3), recordSpeed: 0.75, latency: 145 },
+    { name: "pause inside the recording", params: pauseInsideRecording(90, 2, 2, 2, 500, 3), recordSpeed: 0.75, latency: 145 },
     { name: "pattern + subdivisions + midi", params: withPatternAndMidi(100, 2, 6), recordSpeed: 0.6, latency: 165 },
     { name: "accelerando", params: withAccelerando(60, 160, 1, 2, 8), recordSpeed: 0.5, latency: 100 },
     { name: "very slow record speed", params: simple(140, 2, 4, 1, 3), recordSpeed: 0.2, latency: 410 },

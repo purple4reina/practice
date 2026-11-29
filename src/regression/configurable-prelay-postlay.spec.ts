@@ -64,10 +64,10 @@ const TEMPLATES: { name: string; params: Params }[] = [
     params: [START, metronomeParam(90), subdivisionParam(2, 4), RECORD, beatsParam(4), STOP, beatsParam(6), DONE],
   },
   {
-    name: "paused and resumed",
+    name: "pause inside the recording",
     params: [
       START, metronomeParam(100), subdivisionParam(2, 2),
-      RECORD, beatsParam(2), STOP, pauseParam(750), RECORD, beatsParam(3), STOP, DONE,
+      RECORD, beatsParam(2), pauseParam(750), beatsParam(3), STOP, DONE,
     ],
   },
   {

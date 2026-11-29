@@ -1,0 +1,89 @@
+// Start, Start Recording, Stop Recording and Stop appear exactly once. The Add
+// Block menu doesn't offer them and they can't be removed, but a URL (typed by
+// hand, or restored from a save) can list one of them more than once.
+import { describe, expect, test } from "vitest";
+import BlockManager from "./index";
+import QueryParams from "../query-params";
+import { resetDom } from "../test-support/dom";
+import { START, RECORD, STOP, DONE, metronomeParam, beatsParam, pauseParam } from "../test-support/scenario";
+
+type Params = [string, string][];
+
+// Code type names: "start" = Start, "record" = Start Recording,
+// "stop" = Stop Recording, "done" = Stop.
+const ONCE = ["start", "record", "stop", "done"];
+
+const countBlocks = (type: string) => document.querySelectorAll(`#blocks .block-${type}`).length;
+const countInUrl = (type: string) => [...QueryParams.getAll()].filter(([key]) => key === type).length;
+
+function load(params: Params): BlockManager {
+  resetDom();
+  const usp = new URLSearchParams();
+  for (const [k, v] of params) usp.append(k, v);
+  QueryParams.replace(usp);
+  return new BlockManager();
+}
+
+// BlockManager rewrites the URL from a MutationObserver, which runs after the
+// current task.
+const urlRewritten = () => new Promise(resolve => setTimeout(resolve, 0));
+
+const TAKE: Params = [START, metronomeParam(60), RECORD, beatsParam(2), STOP, DONE];
+
+describe("loading a URL", () => {
+  test.each(ONCE)("that lists %s twice creates it once", (type) => {
+    load([...TAKE, [type, ""]]);
+    for (const t of ONCE) expect(countBlocks(t), t).toBe(1);
+  });
+
+  test("that lists all four twice creates each once", () => {
+    load([...TAKE, ...TAKE]);
+    for (const t of ONCE) expect(countBlocks(t), t).toBe(1);
+  });
+
+  test("keeps the first one: only the beats between the first Start Recording and Stop Recording are recorded", () => {
+    const manager = load([
+      START, metronomeParam(60),
+      RECORD, beatsParam(2), STOP,
+      pauseParam(750),
+      RECORD, beatsParam(3), STOP,
+      DONE,
+    ]);
+    // 2 recorded beats + the closing downbeat
+    expect(manager.playClicks()).toHaveLength(3);
+  });
+
+  test("rewrites the URL without the duplicates, so a save made from it has none", async () => {
+    load([...TAKE, ...TAKE]);
+    await urlRewritten();
+    for (const t of ONCE) expect(countInUrl(t), t).toBe(1);
+  });
+
+  test("that lists none of them still gets one of each", () => {
+    // A URL is only read when it has a Start Recording; the rest are filled in.
+    load([metronomeParam(60), RECORD, beatsParam(2)]);
+    for (const t of ONCE) expect(countBlocks(t), t).toBe(1);
+  });
+});
+
+describe("with no URL", () => {
+  test("the default take has one of each", () => {
+    load([]);
+    for (const t of ONCE) expect(countBlocks(t), t).toBe(1);
+  });
+});
+
+describe("newBlock()", () => {
+  test.each(ONCE)("refuses a second %s", (type) => {
+    const manager = load(TAKE);
+    manager.newBlock(type);
+    expect(countBlocks(type)).toBe(1);
+  });
+
+  test("still adds any number of other blocks", () => {
+    const manager = load(TAKE);
+    manager.newBlock("beats");
+    manager.newBlock("beats");
+    expect(countBlocks("beats")).toBe(3);
+  });
+});
