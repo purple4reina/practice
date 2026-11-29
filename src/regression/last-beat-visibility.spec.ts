@@ -18,7 +18,10 @@
 // in-session change (recordingPrelay bumped from 100 to 350) that has since
 // been dropped entirely. clip.latency is a straight passthrough again (see
 // clips.spec.ts) - don't reintroduce combining it with recordingPrelay
-// without a reproduction on this exact baseline.
+// without a reproduction on this exact baseline. Now that the prelay is
+// configurable, Clip.clickOffsetMs adds only its difference from that 100ms
+// baseline, so at the default it equals the setting exactly
+// (configurable-prelay-postlay.spec.ts).
 import { expect, describe, test } from "vitest";
 import Visualizer from "../visualizer";
 import { installFakeCanvasContext } from "../test-support/fake-canvas";

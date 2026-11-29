@@ -20,7 +20,13 @@ export function realishAudioBuffer(durationMs: number, sampleRate = 44100): Audi
   return { sampleRate, length, duration: length / sampleRate, getChannelData: () => data } as unknown as AudioBuffer;
 }
 
-export function buildScenario(params: [string, string][], recordSpeed: number, hardwareLatency: number) {
+// `pads` sets the prelay/postlay (ms); either one left out takes ClipSettings' default.
+export function buildScenario(
+  params: [string, string][],
+  recordSpeed: number,
+  hardwareLatency: number,
+  pads: { prelayMs?: number; postlayMs?: number } = {},
+) {
   resetDom();
   QueryParams.replace(new URLSearchParams());
   const usp = new URLSearchParams();
@@ -30,7 +36,9 @@ export function buildScenario(params: [string, string][], recordSpeed: number, h
   const manager = new BlockManager();
   const recordClicks = manager.recordClicks();
   const playClicks = manager.playClicks();
-  const settings = new ClipSettings(recordClicks, playClicks, recordSpeed, hardwareLatency);
+  const settings = new ClipSettings(
+    recordClicks, playClicks, recordSpeed, hardwareLatency, false, 0, pads.prelayMs, pads.postlayMs,
+  );
   const audioBuffer = realishAudioBuffer(settings.stopRecordingDelay - settings.startRecordingDelay);
   const clip = new Clip(settings, audioBuffer);
 

@@ -1,13 +1,22 @@
 import audioBufferToWav from 'audiobuffer-to-wav';
 import { Click } from "./blocks/clicks";
 
+export const DEFAULT_PRELAY_MS = 100;
+export const DEFAULT_POSTLAY_MS = 350;
+// Users tuned their audio latency setting while the prelay was fixed at this
+// value, so that setting already holds this much prelay. Keep it at 100 even if
+// DEFAULT_PRELAY_MS changes, or every tuned setting goes wrong.
+const LATENCY_TUNED_PRELAY_MS = 100;
+// How long endRecording() waits after the recorder's own stop.
+const STOP_GRACE_MS = 100;
+
 export class ClipSettings {
   public recordClicks: Click[];
   public playClicks: Click[];
 
   public recordSpeed: number;
-  public recordingPrelay = 100;  // ms kept before the first click
-  public recordPostlay = 350;    // ms kept after the last click
+  public recordingPrelay: number;  // ms kept before the first click
+  public recordPostlay: number;    // ms kept after the last click
   public startRecordingDelay: number;
   public stopRecordingDelay: number;
   public stopDelay: number;
@@ -22,10 +31,14 @@ export class ClipSettings {
     latency: number,
     videoEnabled: boolean = false,
     videoLatencyMs: number = 0,
+    prelayMs: number = DEFAULT_PRELAY_MS,
+    postlayMs: number = DEFAULT_POSTLAY_MS,
   ) {
     this.recordClicks = recordClicks;
     this.playClicks = playClicks;
     this.recordSpeed = recordSpeed;
+    this.recordingPrelay = prelayMs;
+    this.recordPostlay = postlayMs;
 
     const { firstClickMs, lastClickEndMs } = this.getRecordDelays();
 
@@ -46,7 +59,7 @@ export class ClipSettings {
     // even finishes its nominal duration, let alone decays.
     this.stopRecordingDelay =
       this.recordingPrelay + lastClickEndMs / this.recordSpeed + this.recordPostlay;
-    this.stopDelay = this.stopRecordingDelay + this.recordingPrelay;
+    this.stopDelay = this.stopRecordingDelay + STOP_GRACE_MS;
 
     this.latency = latency;
     this.videoEnabled = videoEnabled;
@@ -87,12 +100,17 @@ export class Clip {
   public videoFileExtension: string = "webm";
   public silenceOffsetMs: number = 0;
   public scheduledDurationMs: number;
+  // Where the first recorded click is heard in the buffer (ms): where playback
+  // and the visualizer place it. `latency` already holds LATENCY_TUNED_PRELAY_MS
+  // of prelay, so only this take's difference from it is added.
+  public clickOffsetMs: number;
 
   constructor(settings: ClipSettings, audioBuffer: AudioBuffer) {
     this.audioBuffer = audioBuffer;
     this.playClicks = settings.playClicks;
     this.recordSpeed = settings.recordSpeed;
     this.latency = settings.latency;
+    this.clickOffsetMs = settings.latency + settings.recordingPrelay - LATENCY_TUNED_PRELAY_MS;
     this.videoLatencyMs = settings.videoLatencyMs;
     this.scheduledDurationMs = settings.stopRecordingDelay - settings.startRecordingDelay;
   }

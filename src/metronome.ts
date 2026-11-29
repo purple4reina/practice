@@ -172,7 +172,7 @@ export class PlaybackMetronome extends Metronome {
   }
 
   start(audioStartTime: number, clip: Clip, playbackRate: number, offsetMs: number = 0) {
-    const startTime = audioStartTime + (clip.latency - offsetMs) / playbackRate / 1000;
+    const startTime = audioStartTime + (clip.clickOffsetMs - offsetMs) / playbackRate / 1000;
     super._start(startTime, clip.playClicks.filter(c => c.recording), playbackRate * clip.recordSpeed, playbackRate);
   }
 }

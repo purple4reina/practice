@@ -6,7 +6,7 @@
     <title>Practice Recorder</title>
 
     <link rel="icon" href="/practice/assets/favicon-e0Td6Q3m.ico" />
-    <script type="module" crossorigin src="/practice/assets/main-Bd_2YUll.js"></script>
+    <script type="module" crossorigin src="/practice/assets/main-5CzZzVdr.js"></script>
     <link rel="modulepreload" crossorigin href="/practice/assets/pitch-track-CGi9kHGF.js">
     <link rel="stylesheet" crossorigin href="/practice/assets/pitch-track-BE3JQLmk.css">
   </head>
@@ -298,6 +298,36 @@
               <button class="btn" id="video-latency-compensator-minus" type="button" tabindex="-1">-</button>
               <input type="text" class="form-control" id="video-latency-compensator-val" value="0" pattern="-?[0-9]*" tabindex="9">
               <button class="btn" id="video-latency-compensator-plus" type="button" tabindex="-1">+</button>
+            </div>
+          </div>
+          <!-- prelay -->
+          <div class="row info-row">
+            <div class="col-5">
+              Recording Prelay:
+              <i class="bi bi-info-circle bi-tiny info-icon" tabindex="0"
+                 data-bs-toggle="tooltip" data-bs-placement="right"
+                 title="Milliseconds of audio kept before the first recorded click. The clicks start this much later after you press record.">
+              </i>
+            </div>
+            <div class="col input-group">
+              <button class="btn" id="prelay-minus" type="button" tabindex="-1">-</button>
+              <input type="text" class="form-control" id="prelay-val" value="100" pattern="[0-9]*" tabindex="9">
+              <button class="btn" id="prelay-plus" type="button" tabindex="-1">+</button>
+            </div>
+          </div>
+          <!-- postlay -->
+          <div class="row info-row">
+            <div class="col-5">
+              Recording Postlay:
+              <i class="bi bi-info-circle bi-tiny info-icon" tabindex="0"
+                 data-bs-toggle="tooltip" data-bs-placement="right"
+                 title="Milliseconds of audio kept after the last recorded beat ends. Cannot be less than audio latency compensation.">
+              </i>
+            </div>
+            <div class="col input-group">
+              <button class="btn" id="postlay-minus" type="button" tabindex="-1">-</button>
+              <input type="text" class="form-control" id="postlay-val" value="350" pattern="[0-9]*" tabindex="9">
+              <button class="btn" id="postlay-plus" type="button" tabindex="-1">+</button>
             </div>
           </div>
           <!-- cloud sync -->

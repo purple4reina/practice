@@ -575,7 +575,7 @@ export default class Visualizer {
     this.intonationData = this.computeIntonationData(clip, offsetSamples);
     this.clicks = clip.playClicks;
     this.recordSpeed = clip.recordSpeed;
-    this.latency = clip.latency - offsetMs;
+    this.latency = clip.clickOffsetMs - offsetMs;
     this.scheduledDurationMs = clip.scheduledDurationMs;
     this.audioBufferDurationMs =
       ((clip.audioBuffer.length - offsetSamples) / clip.audioBuffer.sampleRate) * 1000;

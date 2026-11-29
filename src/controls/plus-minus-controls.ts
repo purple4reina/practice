@@ -1,3 +1,9 @@
+import Cookies from "../cookies";
+
+// `min` may be a function, for a minimum that moves. Dispatch "change" on the
+// control's input to apply a new minimum to the current value.
+type PlusMinusOpts = { initial: number, min: number | (() => number), max: number };
+
 class PlusMinusControls {
   private _value: number = 0;
 
@@ -5,12 +11,13 @@ class PlusMinusControls {
   private minusButton: HTMLButtonElement | null = null;
   private plusButton: HTMLButtonElement | null = null;
 
-  private minValue: number = 0
+  private minValue: () => number;
   private maxValue: number = 0;
 
-  constructor(name: string, opts: { initial: number, min: number, max: number }) {
+  constructor(name: string, opts: PlusMinusOpts) {
     this._value = opts.initial;
-    this.minValue = opts.min;
+    const min = opts.min;
+    this.minValue = typeof min === "function" ? min : () => min;
     this.maxValue = opts.max;
 
     this.valueInput = document.getElementById(`${name}-val`) as HTMLInputElement | null;
@@ -55,7 +62,7 @@ class PlusMinusControls {
   }
 
   private updateValueInputs(): void {
-    this._value = Math.max(this.minValue, Math.min(this.maxValue, this._value));
+    this._value = Math.max(this.minValue(), Math.min(this.maxValue, this._value));
     if (this.valueInput) {
       this.valueInput.value = this._value.toString();
       this.valueInput.dispatchEvent(new CustomEvent("input", { bubbles: true }));
@@ -76,7 +83,21 @@ class PlusMinusControls {
   }
 }
 
-export default function plusMinusControls(name: string, opts: { initial: number, min: number, max: number }): () => number {
+export default function plusMinusControls(name: string, opts: PlusMinusOpts): () => number {
   const c = new PlusMinusControls(name, opts);
   return c.value.bind(c);
+}
+
+// A plusMinusControls whose value persists in a cookie: per device, not in the URL.
+export function cookiePlusMinusControls(
+  name: string,
+  cookieName: string,
+  opts: PlusMinusOpts,
+): () => number {
+  const saved = parseInt(Cookies.get(cookieName), 10);
+  const value = plusMinusControls(name, { ...opts, initial: isNaN(saved) ? opts.initial : saved });
+  document.getElementById(`${name}-val`)!.addEventListener("input", () => {
+    Cookies.set(cookieName, value().toString());
+  });
+  return value;
 }

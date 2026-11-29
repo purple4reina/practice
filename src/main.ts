@@ -10,6 +10,7 @@ import VideoRecorderDevice from "./video-recorder";
 import Visualizer from "./visualizer";
 import googleLogin, { googleSignOut } from "./login";
 import QueryParams from "./query-params";
+import { recordingPadControls } from "./recording-pads";
 import { syncEnabled } from "./firebase-config";
 import {
   ClipSettings,
@@ -68,6 +69,7 @@ class WebAudioRecorderController {
   private visualizer = new Visualizer(this.audioContext);
   private audioLatencyCompensator = new LatencyCompensator("audio-latency-compensator", "latency-compensation", 145);
   private videoLatencyCompensator = new LatencyCompensator("video-latency-compensator", "video-latency-compensation", 0);
+  private pads = recordingPadControls(this.audioLatencyCompensator.getLatency);
   private videoRecorder = new VideoRecorderDevice();
   private videoPlayer = new VideoPlayerDevice();
 
@@ -231,6 +233,8 @@ class WebAudioRecorderController {
       this.audioLatencyCompensator.getLatency(),
       this.videoEnabled() && this.videoRecorder.isInitialized(),
       this.videoLatencyCompensator.getLatency(),
+      this.pads.prelay(),
+      this.pads.postlay(),
     );
   }
 

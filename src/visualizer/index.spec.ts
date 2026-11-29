@@ -25,6 +25,7 @@ function fakeClip(overrides: Partial<Clip> = {}): Clip {
     playClicks: [],
     recordSpeed: 1,
     latency: 0,
+    clickOffsetMs: 0,
     scheduledDurationMs: 500,
     ...overrides,
   } as Clip;
@@ -74,7 +75,7 @@ describe("Visualizer total duration (the tail-end-click visibility bug)", () => 
     const clip = fakeClip({
       audioBuffer: silentBuffer(500),
       playClicks: [{ delay: 350, level: 1, started: true, recording: true }],
-      latency: 490, // lands the click right at the buffer's real tail
+      clickOffsetMs: 490, // lands the click right at the buffer's real tail
     });
     const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
 
