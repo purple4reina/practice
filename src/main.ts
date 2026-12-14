@@ -441,7 +441,8 @@ class WebAudioRecorderController {
     const wasPlaying = this.visualizer.isPlaying();
     if (wasPlaying) this.endPlaying(false);
     this.visualizer.setCursorMs(ms);
-    if (wasPlaying) this.play();
+    // A seek to the very end stops there, rather than Play's restart from the top.
+    if (wasPlaying && ms < this.visualizer.durationMs()) this.play();
   }
 
   // `natural`: the buffer played out on its own, so a MIDI note still sounding (the

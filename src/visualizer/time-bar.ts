@@ -11,6 +11,7 @@ export default class TimeBar {
   private duration = 0;
   private position = 0;
   private dragging = false;
+  private pointerId: number | null = null; // the pointer that owns the current drag
 
   constructor(private el: HTMLElement) {
     this.track = el.querySelector(".time-bar-track") as HTMLElement;
@@ -43,29 +44,44 @@ export default class TimeBar {
   }
 
   private onDown = (e: PointerEvent): void => {
-    if (this.duration === 0) return;
+    // Primary button only: a context-menu click never gets its pointerup.
+    if (this.duration === 0 || this.dragging || e.button !== 0 || e.ctrlKey) return;
     e.preventDefault();
     this.dragging = true;
+    this.pointerId = e.pointerId;
     this.el.classList.add("dragging");
     this.moveTo(e.clientX);
     window.addEventListener("pointermove", this.onMove);
     window.addEventListener("pointerup", this.onUp);
-    window.addEventListener("pointercancel", this.onUp);
+    window.addEventListener("pointercancel", this.onCancel);
   };
 
   private onMove = (e: PointerEvent): void => {
+    if (e.pointerId !== this.pointerId) return;
     this.moveTo(e.clientX);
   };
 
   private onUp = (e: PointerEvent): void => {
+    if (e.pointerId !== this.pointerId) return;
     this.moveTo(e.clientX);
+    this.endDrag();
+  };
+
+  // A cancelled pointer's coordinates can be meaningless: keep the last real position.
+  private onCancel = (e: PointerEvent): void => {
+    if (e.pointerId !== this.pointerId) return;
+    this.endDrag();
+  };
+
+  private endDrag(): void {
     this.dragging = false;
+    this.pointerId = null;
     this.el.classList.remove("dragging");
     window.removeEventListener("pointermove", this.onMove);
     window.removeEventListener("pointerup", this.onUp);
-    window.removeEventListener("pointercancel", this.onUp);
+    window.removeEventListener("pointercancel", this.onCancel);
     this.onSeek?.(this.position);
-  };
+  }
 
   private moveTo(clientX: number): void {
     const rect = this.track.getBoundingClientRect();

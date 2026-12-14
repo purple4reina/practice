@@ -5,6 +5,7 @@ export default class VideoPlayerDevice {
   private liveStream: MediaStream | null = null;
   private blobUrl: string | null = null;
   private isPlaying: boolean = false;
+  private playGeneration = 0; // bumped by each play(), so a superseded one can tell
 
   // Sync references — set on play()
   private audioContext: AudioContext | null = null;
@@ -29,6 +30,7 @@ export default class VideoPlayerDevice {
     videoLatencyMs: number,
   ): Promise<void> {
     this.stop();
+    const generation = ++this.playGeneration;
 
     this.audioContext = audioContext;
     this.audioStartCtxTime = audioStartCtxTime;
@@ -48,10 +50,14 @@ export default class VideoPlayerDevice {
     try {
       await this.videoElement.play();
     } catch (err) {
+      // A seek's stop() aborts the previous play(); that rejection must not stop
+      // the playback that replaced it.
+      if (generation !== this.playGeneration) return;
       console.error("Video playback failed:", err);
       this.stop();
       return;
     }
+    if (generation !== this.playGeneration) return;
 
     this.scheduleDriftCorrection();
   }

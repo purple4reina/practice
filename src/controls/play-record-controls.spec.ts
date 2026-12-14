@@ -22,8 +22,8 @@ beforeEach(() => {
   vi.restoreAllMocks();
 });
 
-function key(k: string, target: EventTarget = document) {
-  target.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+function key(k: string, target: EventTarget = document, init: KeyboardEventInit = {}) {
+  target.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...init }));
 }
 
 test("0 and Home move the cursor to the start", () => {
@@ -52,4 +52,11 @@ test("Space after stopping playback still records", () => {
   key(" ");
   expect(callbacks.record).toHaveBeenCalledTimes(1);
   expect(callbacks.play).not.toHaveBeenCalled();
+});
+
+test("Cmd+0 / Ctrl+0 (reset page zoom) and a held-down 0 do not move the cursor", () => {
+  key("0", document, { metaKey: true });
+  key("0", document, { ctrlKey: true });
+  key("0", document, { repeat: true });
+  expect(callbacks.toStart).not.toHaveBeenCalled();
 });

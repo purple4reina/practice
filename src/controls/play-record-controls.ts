@@ -38,9 +38,11 @@ export default class PlayRecordControls {
         }
       } else if (e.key === "0" || e.key === "Home") {
         // Moves the time bar cursor to the start (YouTube's keys; the arrow keys
-        // already change playback speed), unless the key is for a text field.
+        // already change playback speed), unless the key is for a text field,
+        // a browser shortcut (Cmd+0 resets zoom) or a held-down repeat.
         const t = e.target as HTMLElement | null;
         if (t?.closest?.("input, textarea, select, [contenteditable]")) return;
+        if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
         callbacks.toStart();
       } else if (e.key === "Enter") {
         const activeElement = document.activeElement as HTMLElement;

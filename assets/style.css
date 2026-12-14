@@ -120,6 +120,13 @@ input[type=range] {
   touch-action: none;
 }
 
+.time-bar[hidden] {
+  /* Keep its space while hidden (e.g. while recording), so nothing below jumps.
+     !important to beat Bootstrap's [hidden] { display: none !important }. */
+  display: block !important;
+  visibility: hidden;
+}
+
 .time-bar-track {
   position: absolute;
   top: 50%;
