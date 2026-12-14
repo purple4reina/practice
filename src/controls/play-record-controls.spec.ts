@@ -1,0 +1,55 @@
+import { expect, test, beforeEach, vi } from "vitest";
+import PlayRecordControls from "./play-record-controls";
+import { resetDom } from "../test-support/dom";
+
+let callbacks: { record: any; stopRecording: any; play: any; stopPlaying: any; toStart: any };
+let controls: PlayRecordControls;
+let controllers: AbortController[] = [];
+
+beforeEach(() => {
+  // Each test adds document listeners; abort the previous test's.
+  controllers.forEach(c => c.abort());
+  controllers = [];
+  const ac = new AbortController();
+  controllers.push(ac);
+  const realAdd = document.addEventListener.bind(document);
+  vi.spyOn(document, "addEventListener").mockImplementation((type: any, fn: any, opts?: any) =>
+    realAdd(type, fn, { ...(typeof opts === "object" ? opts : {}), signal: ac.signal }));
+  resetDom();
+  callbacks = { record: vi.fn(), stopRecording: vi.fn(), play: vi.fn(), stopPlaying: vi.fn(), toStart: vi.fn() };
+  controls = new PlayRecordControls();
+  controls.initializeEventListeners(callbacks);
+  vi.restoreAllMocks();
+});
+
+function key(k: string, target: EventTarget = document) {
+  target.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+}
+
+test("0 and Home move the cursor to the start", () => {
+  key("0");
+  key("Home");
+  expect(callbacks.toStart).toHaveBeenCalledTimes(2);
+});
+
+test("ArrowLeft stays a playback-speed key and does not move the cursor", () => {
+  key("ArrowLeft");
+  expect(callbacks.toStart).not.toHaveBeenCalled();
+});
+
+test("0 while typing in a field does not move the cursor", () => {
+  const input = document.getElementById("playback-numer") as HTMLInputElement;
+  input.focus();
+  key("0", input);
+  expect(callbacks.toStart).not.toHaveBeenCalled();
+});
+
+test("Space after stopping playback still records", () => {
+  controls.markRecording();
+  controls.markStopped();
+  controls.markPlaying();
+  controls.markStopped();
+  key(" ");
+  expect(callbacks.record).toHaveBeenCalledTimes(1);
+  expect(callbacks.play).not.toHaveBeenCalled();
+});

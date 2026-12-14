@@ -24,9 +24,13 @@ export default class PlayerDevice {
     this.playbackRate = playbackRate;
     this.onEndedCallback = onEnded || null;
 
-    this.sourceNode.onended = () => {
-      if (this.onEndedCallback) {
-        this.onEndedCallback();
+    // Only the current source may report its end: a stopped or replaced source
+    // fires onended late, and must not end the playback that replaced it.
+    const source = this.sourceNode;
+    const callback = this.onEndedCallback;
+    source.onended = () => {
+      if (this.sourceNode === source && callback) {
+        callback();
       }
     };
 
@@ -39,6 +43,7 @@ export default class PlayerDevice {
 
   stop(): void {
     if (this.sourceNode) {
+      this.sourceNode.onended = null;
       this.sourceNode.stop();
       this.sourceNode.disconnect();
       this.sourceNode = null;

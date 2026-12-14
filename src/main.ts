@@ -109,7 +109,9 @@ class WebAudioRecorderController {
       stopRecording: this.stopRecording.bind(this),
       play: this.play.bind(this),
       stopPlaying: this.stopPlaying.bind(this),
+      toStart: () => this.seek(0),
     });
+    this.visualizer.onSeek = ms => this.seek(ms);
     this.recorder.initialize().catch(error => {
       console.error("Failed to initialize recorder:", error);
     });
@@ -136,6 +138,7 @@ class WebAudioRecorderController {
     document.getElementById("skip-silence")?.addEventListener("click", () => {
       if (this.clip && !this.visualizer.isPlaying()) {
         this.visualizer.drawVisualization(this.clip, this.silenceOffsetMs());
+        this.visualizer.setCursorMs(0); // the clip's start moved, so the old cursor means nothing
       }
     });
 
@@ -343,6 +346,7 @@ class WebAudioRecorderController {
     }
     if (this.clip) {
       this.visualizer.drawVisualization(this.clip, this.silenceOffsetMs());
+      if (audioBuffer) this.visualizer.setCursorMs(0);
     }
     if (audioBuffer && this.autoPlay()) {
       setTimeout(() => this.play(), 500);
@@ -385,6 +389,7 @@ class WebAudioRecorderController {
     this.clip = Clip.fromCapture(this.clipSettings, audioBuffer);
     this.clip.silenceOffsetMs = LoudnessAnalyzer.findFirstSoundMs(audioBuffer);
     this.visualizer.drawVisualization(this.clip, this.silenceOffsetMs());
+    this.visualizer.setCursorMs(0);
     if (this.autoPlay()) {
       setTimeout(() => this.play(), 500);
     }
@@ -400,7 +405,9 @@ class WebAudioRecorderController {
     this.stopMetronomes();
 
     const playbackSpeed = this.playbackSpeed();
-    const offsetMs = this.silenceOffsetMs();
+    // Where in the buffer playback starts: past the trimmed silence, then the time bar's cursor.
+    const startMs = this.visualizer.playStartMs();
+    const offsetMs = this.silenceOffsetMs() + startMs;
     const startTime = this.player.play(this.clip.audioBuffer, playbackSpeed, () => {
       this.endPlaying(true);
     }, offsetMs / 1000);
@@ -418,7 +425,7 @@ class WebAudioRecorderController {
       ).catch(err => console.error("Video playback error:", err));
     }
 
-    this.visualizer.startPlayback(playbackSpeed);
+    this.visualizer.startPlayback(playbackSpeed, startMs);
     sendPlaybackEvent({ duration: this.clip.audioBuffer.duration, playbackSpeed });
     this.playRecordControls.markPlaying();
   }
@@ -428,6 +435,15 @@ class WebAudioRecorderController {
     this.endPlaying(false);
   }
 
+  // Moves the time bar cursor; during playback, playback restarts from there.
+  private seek(ms: number): void {
+    if (this.recording || !this.clip) return;
+    const wasPlaying = this.visualizer.isPlaying();
+    if (wasPlaying) this.endPlaying(false);
+    this.visualizer.setCursorMs(ms);
+    if (wasPlaying) this.play();
+  }
+
   // `natural`: the buffer played out on its own, so a MIDI note still sounding (the
   // one on the closing downbeat, which lands within `latency` of the buffer's end)
   // is left to finish rather than being zeroed.
@@ -435,7 +451,7 @@ class WebAudioRecorderController {
     this.player.stop();
     this.videoPlayer.stop();
     this.stopMetronomes(natural);
-    this.visualizer.stopPlayback();
+    this.visualizer.stopPlayback(natural);
     this.playRecordControls.markStopped();
   }
 
