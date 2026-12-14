@@ -1,4 +1,4 @@
-import { expect, describe, test, beforeEach } from "vitest";
+import { expect, describe, test, beforeEach, afterEach, vi } from "vitest";
 import Visualizer from "./index";
 import { Clip } from "../clips";
 import { resetDom } from "../test-support/dom";
@@ -156,5 +156,87 @@ describe("refreshClicks", () => {
     expect((visualizer as any).clicks).toBe(clicks);
     expect((visualizer as any).viewStartTime).toBe(25000);
     expect((visualizer as any).viewDuration).toBe(10000);
+  });
+});
+
+describe("playback cursor (time bar)", () => {
+  function setup(durationMs = 10000) {
+    const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    visualizer.drawVisualization(fakeClip({ audioBuffer: silentBuffer(durationMs), scheduledDurationMs: durationMs }), 0);
+    return visualizer;
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    vi.stubGlobal("requestAnimationFrame", () => 1);
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  test("startPlayback from 5000 then stop after 1000ms leaves cursor at 6000", () => {
+    const visualizer = setup();
+    visualizer.startPlayback(1, 5000);
+    vi.setSystemTime(1_001_000);
+    visualizer.stopPlayback();
+    expect(visualizer.cursorMs()).toBeCloseTo(6000);
+  });
+
+  test("at rate 0.5, 1000ms wall time from 5000 leaves cursor at 5500", () => {
+    const visualizer = setup();
+    visualizer.startPlayback(0.5, 5000);
+    vi.setSystemTime(1_001_000);
+    visualizer.stopPlayback();
+    expect(visualizer.cursorMs()).toBeCloseTo(5500);
+  });
+
+  test("natural stop puts cursor at the end", () => {
+    const visualizer = setup();
+    visualizer.startPlayback(1, 2000);
+    visualizer.stopPlayback(true);
+    expect(visualizer.cursorMs()).toBe(visualizer.durationMs());
+  });
+
+  test("playStartMs is 0 when cursor is at the end, the cursor otherwise", () => {
+    const visualizer = setup();
+    visualizer.setCursorMs(3000);
+    expect(visualizer.playStartMs()).toBe(3000);
+    visualizer.setCursorMs(visualizer.durationMs());
+    expect(visualizer.playStartMs()).toBe(0);
+  });
+
+  test("redrawing the same clip (a settings change) keeps the cursor", () => {
+    const visualizer = setup();
+    visualizer.setCursorMs(3000);
+    visualizer.drawVisualization(fakeClip({ audioBuffer: silentBuffer(10000), scheduledDurationMs: 10000 }), 0);
+    expect(visualizer.cursorMs()).toBeCloseTo(3000);
+  });
+
+  test("setCursorMs while stopped scrolls a long clip to show the cursor", () => {
+    const visualizer = setup(60000);
+    visualizer.setCursorMs(50000);
+    const v = visualizer as any;
+    expect(v.viewStartTime).toBeLessThanOrEqual(50000);
+    expect(v.viewStartTime + v.viewDuration).toBeGreaterThan(50000);
+  });
+
+  test("startPlayback from the middle of a long clip shows the start point", () => {
+    const visualizer = setup(60000);
+    visualizer.startPlayback(1, 40000);
+    const v = visualizer as any;
+    expect(v.viewStartTime).toBeLessThanOrEqual(40000);
+    expect(v.viewStartTime + v.viewDuration).toBeGreaterThan(40000);
+    visualizer.stopPlayback();
+  });
+
+  test("onSeek set on the visualizer reaches the time bar", () => {
+    const visualizer = setup();
+    const cb = vi.fn();
+    visualizer.onSeek = cb;
+    expect((visualizer as any).timeBar.onSeek).toBe(cb);
   });
 });

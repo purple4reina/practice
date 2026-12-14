@@ -1,7 +1,9 @@
 // A media-player style time bar: a track with a red dot at the cursor. Click the
-// bar to jump the dot, or drag it. `onSeek` fires once, when the pointer is released.
+// bar to jump the dot, or drag it. `onInput` fires on every move of the dot;
+// `onSeek` fires once, when the pointer is released.
 export default class TimeBar {
   public onSeek: ((ms: number) => void) | null = null;
+  public onInput: ((ms: number) => void) | null = null;
 
   private track: HTMLElement;
   private fill: HTMLElement;
@@ -71,6 +73,7 @@ export default class TimeBar {
     const fraction = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
     this.position = fraction * this.duration;
     this.render();
+    this.onInput?.(this.position);
   }
 
   private render(): void {

@@ -190,6 +190,10 @@ export default class Visualizer {
     this.setupCanvas();
     this.setupMouseEvents();
     this.setupTooltip();
+    // While stopped, the waveform's view and red line follow the dot as it moves.
+    this.timeBar.onInput = (ms) => {
+      if (!this.isPlaybackActive) this.setCursorMs(ms);
+    };
   }
 
   private setupCanvas(): void {
@@ -614,7 +618,7 @@ export default class Visualizer {
     this.audioBufferDurationMs =
       ((clip.audioBuffer.length - offsetSamples) / clip.audioBuffer.sampleRate) * 1000;
     this.updateScrollingState();
-    this.timeBar.setPosition(0);
+    this.scrollToShow(this.timeBar.getPosition());
     this.draw();
   }
 
@@ -692,23 +696,29 @@ export default class Visualizer {
     this.updateCursor();
   }
 
-  startPlayback(playbackRate: number = 1): void {
-    this.playbackStartTime = Date.now();
+  // `startMs`: where in the clip playback starts (the time bar's cursor).
+  startPlayback(playbackRate: number = 1, startMs: number = 0): void {
+    this.playbackStartTime = Date.now() - startMs / playbackRate;
     this.playbackRate = playbackRate;
     this.isPlaybackActive = true;
 
     // Reset any drag state when starting playback
     this.endDrag();
 
-    // Reset viewport to beginning when starting playback
+    // Show the start point, where the marker would sit if playback had scrolled there.
     if (this.isScrollingEnabled) {
-      this.viewStartTime = 0;
+      this.viewStartTime = this.clampViewStart(startMs - this.viewDuration * this.playbackMarkerPosition);
     }
 
     this.animatePlayback();
   }
 
-  stopPlayback(): void {
+  // `natural`: playback reached the end, so the cursor goes to the end;
+  // otherwise it stays where playback stopped.
+  stopPlayback(natural: boolean = false): void {
+    if (this.isPlaybackActive) {
+      this.timeBar.setPosition(natural ? this.totalDuration : this.elapsedMs());
+    }
     this.isPlaybackActive = false;
     if (this.animationFrameId) {
       cancelAnimationFrame(this.animationFrameId);
@@ -716,6 +726,51 @@ export default class Visualizer {
     }
     this.updateCursor(); // Update cursor when playback stops
     this.draw(); // Redraw without playback line
+  }
+
+  // The cursor, in ms after the clip's start (the silence offset).
+  cursorMs(): number {
+    return this.isPlaybackActive
+      ? Math.max(0, Math.min(this.totalDuration, this.elapsedMs()))
+      : this.timeBar.getPosition();
+  }
+
+  setCursorMs(ms: number): void {
+    this.timeBar.setPosition(ms);
+    if (!this.isPlaybackActive) {
+      this.scrollToShow(this.timeBar.getPosition());
+      this.draw();
+    }
+  }
+
+  durationMs(): number {
+    return this.totalDuration;
+  }
+
+  // Where Play starts: the cursor, or the beginning once the cursor is at the end.
+  playStartMs(): number {
+    const cursor = this.cursorMs();
+    return cursor >= this.totalDuration ? 0 : cursor;
+  }
+
+  set onSeek(handler: ((ms: number) => void) | null) {
+    this.timeBar.onSeek = handler;
+  }
+
+  private elapsedMs(): number {
+    return (Date.now() - this.playbackStartTime) * this.playbackRate;
+  }
+
+  private clampViewStart(viewStart: number): number {
+    return Math.max(0, Math.min(this.totalDuration - this.viewDuration, viewStart));
+  }
+
+  // Scrolls (never zooms) so `ms` is in view, at the playback marker's position.
+  private scrollToShow(ms: number): void {
+    if (!this.isScrollingEnabled) return;
+    if (ms < this.viewStartTime || ms >= this.viewStartTime + this.viewDuration) {
+      this.viewStartTime = this.clampViewStart(ms - this.viewDuration * this.playbackMarkerPosition);
+    }
   }
 
   // Replicates drawMetronomeBeats()'s accumulation to get each recording click's absolute
@@ -829,9 +884,14 @@ export default class Visualizer {
       this.drawIntonation();
     }
 
-    // Draw playback position indicator
+    // Draw playback position indicator; while stopped, mark where Play will start.
     if (this.isPlaybackActive) {
       this.drawPlaybackPosition();
+    } else {
+      const cursor = this.timeBar.getPosition();
+      if (cursor > 0 && cursor < this.totalDuration) {
+        this.drawPositionLine(this.timeToX(cursor));
+      }
     }
   }
 
@@ -1232,14 +1292,15 @@ export default class Visualizer {
     const { width, height } = this.options;
 
     // Calculate current playback position in milliseconds
-    const currentTime = Date.now();
-    const elapsedTime = (currentTime - this.playbackStartTime) * this.playbackRate;
+    const elapsedTime = this.elapsedMs();
 
     // Don't draw if we're past the end of the recording
     if (elapsedTime > this.totalDuration) {
-      this.stopPlayback();
+      this.stopPlayback(true);
       return;
     }
+
+    this.timeBar.setPosition(elapsedTime);
 
     // Update viewport if scrolling is enabled
     this.updateViewport(elapsedTime);
@@ -1264,7 +1325,11 @@ export default class Visualizer {
       x = this.timeToX(elapsedTime);
     }
 
-    // Draw the playback position line
+    this.drawPositionLine(x);
+  }
+
+  private drawPositionLine(x: number): void {
+    const { height } = this.options;
     this.ctx.strokeStyle = '#FF0000'; // Red color for playback indicator
     this.ctx.lineWidth = 2;
     this.ctx.beginPath();

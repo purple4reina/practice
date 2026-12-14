@@ -74,6 +74,17 @@ describe("TimeBar", () => {
     expect(bar.getPosition()).toBe(9000);
   });
 
+  test("onInput fires on every move of the dot, onSeek only on release", () => {
+    const onInput = vi.fn();
+    bar.onInput = onInput;
+    bar.setDuration(10000);
+    pointer("pointerdown", el, 150);
+    pointer("pointermove", window, 200);
+    expect(onInput.mock.calls.map(c => c[0])).toEqual([2500, 5000]);
+    pointer("pointerup", window, 200);
+    expect(onSeek).toHaveBeenCalledTimes(1);
+  });
+
   test("does nothing with no duration", () => {
     pointer("pointerdown", el, 150);
     pointer("pointerup", window, 150);
