@@ -234,7 +234,10 @@ export default class Visualizer {
       const handler = this.clickHandler;
       if (handler && !this.isPlaybackActive && this.clickDownX !== null
           && Math.abs(e.offsetX - this.clickDownX) <= Visualizer.CLICK_SLOP_PX) {
-        handler((this.xToTime(e.offsetX) - this.latency) * this.recordSpeed);
+        // offsetX is in CSS pixels; xToTime wants canvas pixels.
+        const cssWidth = this.canvas.clientWidth || this.options.width;
+        const canvasX = e.offsetX * (this.options.width / cssWidth);
+        handler((this.xToTime(canvasX) - this.latency) * this.recordSpeed);
       }
       this.clickDownX = null;
     });

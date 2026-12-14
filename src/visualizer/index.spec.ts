@@ -119,6 +119,15 @@ describe("setClickHandler (click to add Custom Clicks)", () => {
     expect(canvas.classList.contains("adding-clicks")).toBe(true);
   });
 
+  test("a click on a canvas drawn narrower than its pixel width maps through the scale", () => {
+    const { visualizer, canvas, calls } = setup(0);
+    const width = (visualizer as any).options.width;
+    Object.defineProperty(canvas, "clientWidth", { value: width / 2, configurable: true });
+    canvas.dispatchEvent(mouse("mousedown", 100));
+    canvas.dispatchEvent(mouse("mouseup", 100));
+    expect(calls).toEqual([(visualizer as any).xToTime(200)]);
+  });
+
   test("a drag reports nothing", () => {
     const { canvas, calls } = setup(0);
     canvas.dispatchEvent(mouse("mousedown", 100));
