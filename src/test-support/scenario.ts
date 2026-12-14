@@ -1,3 +1,4 @@
+import { encodeClicksText } from "../blocks/custom-clicks";
 // Shared helpers for building real BlockManager -> ClipSettings -> Clip
 // pipelines from query-param block configs, and for computing ground-truth
 // buffer positions independently of the production code under test. Used by
@@ -133,4 +134,8 @@ export function midiParam(notation: string, opts: { recEnable?: boolean; playEna
 
 export function accelerandoParam(kind: string): [string, string] {
   return ["accelerando", encodeURIComponent(`kind:${kind}`)];
+}
+
+export function customClicksParam(text: string): [string, string] {
+  return ["clicks", encodeURIComponent(`text:${encodeClicksText(text)}`)];
 }

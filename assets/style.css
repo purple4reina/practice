@@ -284,6 +284,14 @@ body.video-expanded {
   .block-title {
     margin-right: 30px;
   }
+  .block-title .info-anchor {
+    display: inline-block;
+    width: 0;
+    white-space: nowrap;
+  }
+  .block-title .info-anchor .info-icon {
+    margin-left: 4px;
+  }
 }
 
 .save-link {

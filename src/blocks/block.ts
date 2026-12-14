@@ -113,6 +113,27 @@ export abstract class Block implements IBlock {
     title.classList.add("col-1");
     title.classList.add("block-title");
     title.innerHTML = `<strong>${opts.title}</strong>`;
+    if (opts.info) {
+      // Same look as the settings' info icons: shown while hovering the block,
+      // always shown dimmed on touch (see .info-row / .info-icon in style.css).
+      envelope.classList.add("info-row");
+      // The anchor has no width, so the title centers as if the icon weren't there.
+      const anchor = document.createElement("span");
+      title.appendChild(anchor);
+      anchor.classList.add("info-anchor");
+      const icon = document.createElement("i");
+      anchor.appendChild(icon);
+      icon.classList.add("bi", "bi-info-circle", "bi-tiny", "info-icon");
+      icon.tabIndex = 0;
+      icon.setAttribute("title", opts.info);
+      const touch = document.body.classList.contains("touch-mode");
+      (window as any).bootstrap?.Tooltip && new (window as any).bootstrap.Tooltip(icon, {
+        trigger: touch ? "click" : "hover focus",
+        placement: "right",
+        container: "body",
+        delay: { show: touch ? 0 : 500, hide: 0 },
+      });
+    }
 
     for (let i = 1; i <=4; i++) {
       const col = document.createElement("div");

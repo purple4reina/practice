@@ -1,5 +1,6 @@
 import AccelerandoBlock from "./accelerando-block";
 import BeatsBlock from "./beats-block";
+import CustomClicksBlock from "./custom-clicks-block";
 import DurationBlock from "./duration-block";
 import MeasuresBlock from "./measures-block";
 import MetronomeBlock from "./metronome-block";
@@ -35,6 +36,7 @@ export default class BlockManager {
   private blockTypes = [
     AccelerandoBlock.type,
     BeatsBlock.type,
+    CustomClicksBlock.type,
     DurationBlock.type,
     MeasuresBlock.type,
     MetronomeBlock.type,
@@ -124,6 +126,9 @@ export default class BlockManager {
         break;
       case BeatsBlock.type:
         block = new BeatsBlock(this.blockDiv, opts);
+        break;
+      case CustomClicksBlock.type:
+        block = new CustomClicksBlock(this.blockDiv, opts);
         break;
       case DurationBlock.type:
         block = new DurationBlock(this.blockDiv, opts);

@@ -1,0 +1,28 @@
+import { describe, expect, test } from "vitest";
+import { decodeClicksText, encodeClicksText, parseCustomClicks } from "./custom-clicks";
+
+describe("parseCustomClicks", () => {
+  test("explicit levels", () =>
+    expect(parseCustomClicks("1:520, 2:498, 2:510")).toEqual([{ level: 1, ms: 520 }, { level: 2, ms: 498 }, { level: 2, ms: 510 }]));
+  test("an entry without a level keeps the previous level", () =>
+    expect(parseCustomClicks("1:520, 2:498, 510")).toEqual(parseCustomClicks("1:520, 2:498, 2:510")));
+  test("entries before any written level have level null", () =>
+    expect(parseCustomClicks("100 200 3:300 400")).toEqual([{ level: null, ms: 100 }, { level: null, ms: 200 }, { level: 3, ms: 300 }, { level: 3, ms: 400 }]));
+  test("a written 0 carries like any level", () =>
+    expect(parseCustomClicks("0:100 200").map(c => c.level)).toEqual([0, 0]));
+  test.each(["100,200,300", "100 200 300", "100, 200  300", " 100,,200, 300, "])("separators: %j", (t) =>
+    expect(parseCustomClicks(t)!.map(c => c.ms)).toEqual([100, 200, 300]));
+  test.each(["1 : 520", "1: 520", "1 :520"])("spaces around the colon: %j", (t) =>
+    expect(parseCustomClicks(t)).toEqual([{ level: 1, ms: 520 }]));
+  test("level 0 and fractional ms are allowed", () =>
+    expect(parseCustomClicks("0:12.5")).toEqual([{ level: 0, ms: 12.5 }]));
+  test.each(["", "   ", ","])("blank %j gives no clicks", (t) => expect(parseCustomClicks(t)).toEqual([]));
+  test.each(["5:100", "-100", "1:", ":100", "abc", "1:2:3"])("invalid %j", (t) => expect(parseCustomClicks(t)).toBeNull());
+});
+
+describe("encodeClicksText / decodeClicksText", () => {
+  test.each(["1: 520, 2:498 510", "100,200", "", "0:100   200"])("round-trips %j", (t) =>
+    expect(decodeClicksText(encodeClicksText(t))).toBe(t.replace(/\s+/g, " ")));
+  test("the encoded form has no ':' or whitespace", () =>
+    expect(encodeClicksText("1: 520, 2:498 510")).not.toMatch(/[:\s]/));
+});
