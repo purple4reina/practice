@@ -156,3 +156,19 @@ describe("ClipSettings / Clip basics", () => {
     expect(clip.videoBlob).toBeNull();
   });
 });
+
+describe("Clip.fromCapture", () => {
+  test("puts the first recorded click at the start of the buffer, at written speed", () => {
+    const clicks: Click[] = [{ delay: 500, level: 1, started: true, recording: true }];
+    const settings = new ClipSettings(clicks, clicks, 0.5, 145);
+    const buffer = { duration: 60, sampleRate: 44100, length: 60 * 44100 } as unknown as AudioBuffer;
+    const clip = Clip.fromCapture(settings, buffer);
+    expect(clip.audioBuffer).toBe(buffer);
+    expect(clip.playClicks).toBe(clicks);
+    expect(clip.recordSpeed).toBe(1);
+    expect(clip.clickOffsetMs).toBe(0);
+    expect(clip.latency).toBe(0);
+    expect(clip.scheduledDurationMs).toBe(60000);
+    expect(clip.captured).toBe(true);
+  });
+});

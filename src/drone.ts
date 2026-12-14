@@ -25,6 +25,11 @@ export default class Drone {
     this.octaveSelect.addEventListener("change", this.octaveChange.bind(this));
   }
 
+  // Turns the drone off (and its button), if it's on.
+  public silence(): void {
+    if (this.isPlaying) this.toggle();
+  }
+
   private toggle() {
     if (this.isPlaying) {
       this.stop();

@@ -99,6 +99,8 @@ export class Clip {
   public videoLatencyMs: number = 0;
   public videoFileExtension: string = "webm";
   public silenceOffsetMs: number = 0;
+  // Audio captured from elsewhere rather than recorded against the blocks.
+  public captured: boolean = false;
   public scheduledDurationMs: number;
   // Where the first recorded click is heard in the buffer (ms): where playback
   // and the visualizer place it. `latency` already holds LATENCY_TUNED_PRELAY_MS
@@ -113,6 +115,18 @@ export class Clip {
     this.clickOffsetMs = settings.latency + settings.recordingPrelay - LATENCY_TUNED_PRELAY_MS;
     this.videoLatencyMs = settings.videoLatencyMs;
     this.scheduledDurationMs = settings.stopRecordingDelay - settings.startRecordingDelay;
+  }
+
+  // A clip of audio captured from elsewhere (Capture from YouTube). The music
+  // played at full speed and the first recorded click belongs at its very start.
+  static fromCapture(settings: ClipSettings, audioBuffer: AudioBuffer): Clip {
+    const clip = new Clip(settings, audioBuffer);
+    clip.captured = true;
+    clip.recordSpeed = 1;
+    clip.latency = 0;
+    clip.clickOffsetMs = 0;
+    clip.scheduledDurationMs = audioBuffer.duration * 1000;
+    return clip;
   }
 
   public download() {

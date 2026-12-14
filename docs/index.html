@@ -6,8 +6,8 @@
     <title>Practice Recorder</title>
 
     <link rel="icon" href="/practice/assets/favicon-e0Td6Q3m.ico" />
-    <script type="module" crossorigin src="/practice/assets/index-PQjqVnWk.js"></script>
-    <link rel="stylesheet" crossorigin href="/practice/assets/index-fc0bzMUZ.css">
+    <script type="module" crossorigin src="/practice/assets/index-BvEKutYy.js"></script>
+    <link rel="stylesheet" crossorigin href="/practice/assets/index-Dg11EX8D.css">
   </head>
   <body>
     <div class="container">
@@ -224,6 +224,8 @@
             Metronome Tapper
             <span id="tapper-display" class="badge text-bg-secondary"></span>
           </button>
+          <!-- youtube capture -->
+          <button id="youtube-capture-open" class="btn btn-outline-secondary" type="button" hidden>Capture from YouTube</button>
           <!-- drone -->
           <div class="input-group">
             <button class="btn btn-outline-secondary" id="drone" type="button" tabindex="-1">Drone</button>
@@ -349,6 +351,45 @@
       </div>
     </div>
     <div id="click-flash-box" hidden></div>
+    <div class="modal fade" id="youtube-capture-modal" tabindex="-1" aria-labelledby="youtube-capture-title" aria-hidden="true">
+      <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="youtube-capture-title">Capture from YouTube</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div class="input-group mb-2">
+              <input type="text" class="form-control" id="youtube-capture-url" placeholder="YouTube link">
+              <button class="btn btn-outline-secondary" id="youtube-capture-load" type="button">Load</button>
+            </div>
+            <div class="youtube-capture-frame mb-2">
+              <div class="ratio ratio-16x9"><div id="youtube-capture-player"></div></div>
+            </div>
+            <div class="row g-2">
+              <div class="col input-group">
+                <span class="input-group-text">Start</span>
+                <input type="text" class="form-control" id="youtube-capture-start">
+                <button class="btn btn-outline-secondary" id="youtube-capture-start-now" type="button" tabindex="-1">Set to current</button>
+              </div>
+              <div class="col input-group">
+                <span class="input-group-text">Stop</span>
+                <input type="text" class="form-control" id="youtube-capture-stop">
+                <button class="btn btn-outline-secondary" id="youtube-capture-stop-now" type="button" tabindex="-1">Set to current</button>
+              </div>
+            </div>
+            <div class="text-danger mt-2" id="youtube-capture-error" hidden></div>
+            <div class="progress mt-2" id="youtube-capture-progress" role="progressbar" aria-label="Capture progress" aria-valuemin="0" aria-valuemax="100" hidden>
+              <div class="progress-bar" id="youtube-capture-progress-bar" style="width: 0%"></div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="button" class="btn btn-primary" id="youtube-capture-submit">Capture</button>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <script src="https://accounts.google.com/gsi/client" async></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/js/bootstrap.bundle.min.js" integrity="sha384-ndDqU0Gzau9qJ1lfW4pNLlhNTkCfHzAVBReH9diLvGRem5+R9g2FzA8ZGN954O5Q" crossorigin="anonymous"></script>

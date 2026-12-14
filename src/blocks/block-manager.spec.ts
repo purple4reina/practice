@@ -87,3 +87,23 @@ describe("newBlock()", () => {
     expect(countBlocks("beats")).toBe(3);
   });
 });
+
+describe("onBlocksChanged", () => {
+  test("fires when a block's input changes", async () => {
+    const manager = load(TAKE);
+    await urlRewritten();  // input listeners are attached by a MutationObserver
+    let calls = 0;
+    manager.onBlocksChanged = () => calls++;
+    document.querySelector("#blocks .block-beats input")!.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(calls).toBe(1);
+  });
+
+  test("fires when a block is added", async () => {
+    const manager = load(TAKE);
+    let calls = 0;
+    manager.onBlocksChanged = () => calls++;
+    manager.newBlock("beats");
+    await urlRewritten();
+    expect(calls).toBeGreaterThan(0);
+  });
+});

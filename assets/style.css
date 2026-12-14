@@ -483,3 +483,14 @@ body.video-expanded {
   border-color: var(--bs-primary);
   color: #fff;
 }
+
+.youtube-capture-frame {
+  border: 1px solid #dee2e6;
+  border-radius: 8px;
+  padding: 8px;
+  background-color: #f8f9fa;
+  .ratio {
+    border-radius: 4px;
+    overflow: hidden;
+  }
+}

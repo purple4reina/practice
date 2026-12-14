@@ -29,6 +29,8 @@ export default class BlockManager {
   private initialized = false;
 
   public onPlaybackChanged: (() => void) | null = null;
+  // Fires on any change to the blocks: an input, or a block added, removed or moved.
+  public onBlocksChanged: (() => void) | null = null;
 
   private addButton = document.getElementById("add-block") as HTMLElement;
   private blockDiv = document.getElementById("blocks") as HTMLElement;
@@ -52,7 +54,10 @@ export default class BlockManager {
 
   constructor() {
     // query param listeners
-    const callback = this.updateQueryParams.bind(this);
+    const callback = () => {
+      this.updateQueryParams();
+      if (this.initialized) this.onBlocksChanged?.();
+    };
     new MutationObserver(mutationList => {
       callback();
       for (const mutation of mutationList) {

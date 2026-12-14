@@ -115,6 +115,17 @@ class WebAudioRecorderController {
       this.clip ? this.clip.download() : console.error("No clip available for download");
     });
 
+    if (import.meta.env.MODE !== "ios" && "getDisplayMedia" in (navigator.mediaDevices ?? {})) {
+      import("./youtube-capture")
+        .then(({ default: YouTubeCapture }) =>
+          new YouTubeCapture(
+            this.audioContext,
+            buffer => this.loadCapturedClip(buffer),
+            () => { this.endPlaying(false); this.drone.silence(); },
+          ))
+        .catch(e => console.warn("YouTube capture unavailable", e));
+    }
+
     this.setupVideoToggle();
     this.setupVideoExpandButton();
 
@@ -128,6 +139,13 @@ class WebAudioRecorderController {
     this.setupTunerToggle("pitch-detection-enabled");
 
     this.blockManager.onPlaybackChanged = () => this.refreshPlayClicks();
+    // A captured clip wasn't recorded against the blocks, so its clicks follow
+    // the blocks as they're edited. A recording keeps the clicks it was made with.
+    this.blockManager.onBlocksChanged = () => {
+      if (!this.clip?.captured || this.visualizer.isPlaying()) return;
+      this.clip.playClicks = this.blockManager.playClicks();
+      this.visualizer.drawVisualization(this.clip, this.silenceOffsetMs());
+    };
 
     const unlockAudio = () => {
       this.audioContext.resume();
@@ -313,6 +331,19 @@ class WebAudioRecorderController {
       this.visualizer.drawVisualization(this.clip, this.silenceOffsetMs());
     }
     if (audioBuffer && this.autoPlay()) {
+      setTimeout(() => this.play(), 500);
+    }
+  }
+
+  // Installs captured audio (Capture from YouTube) as the current clip, as
+  // endRecording() does for a recording.
+  private loadCapturedClip(audioBuffer: AudioBuffer): void {
+    this.endPlaying(false);
+    this.clipSettings = this.getClipSettings();
+    this.clip = Clip.fromCapture(this.clipSettings, audioBuffer);
+    this.clip.silenceOffsetMs = LoudnessAnalyzer.findFirstSoundMs(audioBuffer);
+    this.visualizer.drawVisualization(this.clip, this.silenceOffsetMs());
+    if (this.autoPlay()) {
       setTimeout(() => this.play(), 500);
     }
   }
