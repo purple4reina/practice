@@ -87,6 +87,7 @@ class WebAudioRecorderController {
   private clip: Clip | null = null;
   private addingBlock: CustomClicksBlock | null = null;
   private recording = false;
+  private addingClicksLabel = document.getElementById("adding-clicks-label") as HTMLElement;
 
   private recordSpeed = slideControls("rec-speed", {
     initial: 100,
@@ -362,6 +363,7 @@ class WebAudioRecorderController {
     this.stopAddClicks();
     this.addingBlock = block;
     block.setAddMode(true);
+    this.addingClicksLabel.hidden = false;
     this.visualizer.setClickHandler(offsetMs => {
       const blockStart = this.blockManager.blockStartMs(block);
       if (blockStart !== null) block.addClickAt(offsetMs - blockStart);
@@ -372,6 +374,7 @@ class WebAudioRecorderController {
     this.addingBlock?.setAddMode(false);
     this.addingBlock = null;
     this.visualizer.setClickHandler(null);
+    this.addingClicksLabel.hidden = true;
   }
 
   // Installs captured audio (Capture from YouTube) as the current clip, as

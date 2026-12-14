@@ -501,10 +501,21 @@ body.video-expanded {
   opacity: 1 !important;
 }
 .block-element.adding-clicks {
-  border-color: #a55dfc;
-  border-width: 1.5px;
+  border: 3px solid #a55dfc;
+  box-shadow: 0 0 10px 2px rgba(165, 93, 252, 0.55);
 }
 #waveform-canvas.adding-clicks {
-  border-color: #a55dfc;
-  box-shadow: 0 0 0 1px #a55dfc;
+  /* !important: the visualizer sets the canvas's border inline */
+  border: 3px solid #a55dfc !important;
+  box-shadow: 0 0 14px 3px rgba(165, 93, 252, 0.55);
+}
+#adding-clicks-label {
+  color: #a55dfc;
+  font-weight: bold;
+  text-align: left;
+  margin: 0 0 6px 2px;
+  .bi {
+    font-size: 1rem;
+    padding: 0;
+  }
 }
