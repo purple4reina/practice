@@ -115,7 +115,9 @@ input[type=range] {
 .time-bar {
   position: relative;
   height: 16px;
-  margin-top: 2px;
+  /* 1px sides match the canvas border, so the track spans the same pixels as
+     the waveform's drawing area and the dot sits under the red line. */
+  margin: 2px 1px 0;
   cursor: pointer;
   touch-action: none;
 }
@@ -136,6 +138,13 @@ input[type=range] {
   transform: translateY(-50%);
   border-radius: 2px;
   background-color: #dee2e6;
+}
+
+/* Undo the global div { margin: 2px }, which would shift these off the line. */
+.time-bar-track,
+.time-bar-fill,
+.time-bar-dot {
+  margin: 0;
 }
 
 .time-bar-fill {
