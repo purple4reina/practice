@@ -34,6 +34,7 @@ abstract class Metronome {
   private clickIter: Iterator<Click> | null = null;
   private playbackRate: number = 1;
   private pitchMultiplier: number = 1;
+  private skipBefore: number = -Infinity; // clicks due before this (ctx seconds) stay silent
   private activeMidiNodes: { masterGain: GainNode, oscillators: OscillatorNode[] }[] = [];
 
   private scheduleLookahead: number = 25.0; // Look ahead 25ms
@@ -99,7 +100,9 @@ abstract class Metronome {
     while (this.nextClickTime < this.audioContext.currentTime + (this.scheduleLookahead / 1000)) {
       const { value, done } = this.clickIter.next();
       if (done) return;
-      this.createClickSound(this.nextClickTime, value);
+      if (this.nextClickTime >= this.skipBefore) {
+        this.createClickSound(this.nextClickTime, value);
+      }
       this.nextClickTime += (value.delay / this.playbackRate / 1000);
     }
 
@@ -108,7 +111,9 @@ abstract class Metronome {
     }
   };
 
-  _start(startTime: number, clicks: Click[], playbackRate: number, pitchMultiplier: number = 1) {
+  // `skipBefore`: clicks due before this audio-context time are passed over
+  // silently, so playback that starts mid-clip doesn't sound them all at once.
+  _start(startTime: number, clicks: Click[], playbackRate: number, pitchMultiplier: number = 1, skipBefore: number = -Infinity) {
     if (this.isPlaying) {
       this.stop();
     }
@@ -117,6 +122,7 @@ abstract class Metronome {
     this.clickIter = clicks[Symbol.iterator]();
     this.playbackRate = playbackRate;
     this.pitchMultiplier = pitchMultiplier;
+    this.skipBefore = skipBefore;
     this.isPlaying = true;
     this.scheduler();
   }
@@ -173,6 +179,6 @@ export class PlaybackMetronome extends Metronome {
 
   start(audioStartTime: number, clip: Clip, playbackRate: number, offsetMs: number = 0) {
     const startTime = audioStartTime + (clip.clickOffsetMs - offsetMs) / playbackRate / 1000;
-    super._start(startTime, clip.playClicks.filter(c => c.recording), playbackRate * clip.recordSpeed, playbackRate);
+    super._start(startTime, clip.playClicks.filter(c => c.recording), playbackRate * clip.recordSpeed, playbackRate, audioStartTime - 0.001);
   }
 }
