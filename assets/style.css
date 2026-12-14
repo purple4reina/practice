@@ -111,6 +111,61 @@ input[type=range] {
   touch-action: none;
 }
 
+/* Playback time bar under the waveform: click to jump, drag the dot. */
+.time-bar {
+  position: relative;
+  height: 16px;
+  margin-top: 2px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.time-bar-track {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 4px;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background-color: #dee2e6;
+}
+
+.time-bar-fill {
+  height: 100%;
+  border-radius: 2px;
+  background-color: rgba(255, 0, 0, 0.35);
+}
+
+.time-bar-dot {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background-color: #FF0000;
+  transform: translate(-50%, -50%);
+  transition: width 0.1s, height 0.1s;
+}
+
+.time-bar:hover .time-bar-dot,
+.time-bar.dragging .time-bar-dot {
+  width: 14px;
+  height: 14px;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .time-bar {
+    height: 28px;
+  }
+
+  .time-bar-dot,
+  .time-bar.dragging .time-bar-dot {
+    width: 16px;
+    height: 16px;
+  }
+}
+
 .pitch-tooltip {
   position: absolute;
   z-index: 3;

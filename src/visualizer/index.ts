@@ -13,6 +13,7 @@ import {
   IntonationData,
 } from './tuner';
 import { noteDisplayName } from './pitch-track';
+import TimeBar from './time-bar';
 
 export interface VisualizerOptions {
   width?: number;
@@ -114,6 +115,7 @@ function buildChromaticColors(): { [key: string]: string } {
 export default class Visualizer {
   private canvas = document.getElementById('waveform-canvas') as HTMLCanvasElement;
   private ctx = this.canvas.getContext('2d') as CanvasRenderingContext2D;
+  private timeBar = new TimeBar(document.getElementById('time-bar') as HTMLElement);
 
   // external analyzers
   private tuner;
@@ -612,6 +614,7 @@ export default class Visualizer {
     this.audioBufferDurationMs =
       ((clip.audioBuffer.length - offsetSamples) / clip.audioBuffer.sampleRate) * 1000;
     this.updateScrollingState();
+    this.timeBar.setPosition(0);
     this.draw();
   }
 
@@ -647,6 +650,7 @@ export default class Visualizer {
     if (this.loudnessData.length === 0) {
       this.totalDuration = 0;
       this.isScrollingEnabled = false;
+      this.timeBar.setDuration(0);
       this.updateCursor();
       return;
     }
@@ -663,6 +667,7 @@ export default class Visualizer {
       this.loudnessData[this.loudnessData.length - 1].timestamp,
       this.audioBufferDurationMs,
     );
+    this.timeBar.setDuration(this.totalDuration);
 
     // Always reset to beginning
     this.viewStartTime = 0;
@@ -751,6 +756,7 @@ export default class Visualizer {
     this.totalDuration = 0;
     this.isScrollingEnabled = false;
     this.viewStartTime = 0;
+    this.timeBar.setDuration(0);
     this.stopPlayback();
     this.draw();
   }
