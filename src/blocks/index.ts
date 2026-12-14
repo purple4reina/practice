@@ -31,6 +31,8 @@ export default class BlockManager {
   public onPlaybackChanged: (() => void) | null = null;
   // Fires on any change to the blocks: an input, or a block added, removed or moved.
   public onBlocksChanged: (() => void) | null = null;
+  // The add-mode icon of a Custom Clicks block was clicked.
+  public onAddClicksToggle: ((block: CustomClicksBlock) => void) | null = null;
 
   private addButton = document.getElementById("add-block") as HTMLElement;
   private blockDiv = document.getElementById("blocks") as HTMLElement;
@@ -178,6 +180,9 @@ export default class BlockManager {
     block.moveUp = this.moveBlockUp.bind(this);
     block.moveDown = this.moveBlockDown.bind(this);
     block.notifyPlaybackChanged = this.notifyPlaybackChanged.bind(this);
+    if (block instanceof CustomClicksBlock) {
+      block.onToggleAddMode = b => this.onAddClicksToggle?.(b);
+    }
     this.blocks.push(block);
   }
 
@@ -230,6 +235,24 @@ export default class BlockManager {
 
   public playClicks(): Click[] {
     return this.clickIntervalGen("play");
+  }
+
+  public blocksOfType(type: string): IBlock[] {
+    return this.blocks.filter(b => (<typeof Block> b.constructor).type == type);
+  }
+
+  // Where `block`'s first click is heard in playback: ms after the first
+  // recorded click. Null if the block isn't in the list.
+  public blockStartMs(block: IBlock): number | null {
+    const state = new ClickState("play");
+    let elapsed = 0;
+    for (const b of this.blocks) {
+      if (b === block) return elapsed;
+      for (const click of b.clickIntervalGen("play", state)) {
+        if (click.started && click.recording) elapsed += click.delay;
+      }
+    }
+    return null;
   }
 
   private notifyPlaybackChanged(): void {

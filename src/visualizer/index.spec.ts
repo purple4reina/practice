@@ -94,3 +94,58 @@ describe("Visualizer total duration (the tail-end-click visibility bug)", () => 
     expect((visualizer as any).totalDuration).toBeGreaterThan(600 - 23.3);
   });
 });
+
+describe("setClickHandler (click to add Custom Clicks)", () => {
+  const mouse = (type: string, offsetX: number) => {
+    const e = new MouseEvent(type, { bubbles: true });
+    Object.defineProperty(e, "offsetX", { value: offsetX });
+    return e;
+  };
+
+  function setup(clickOffsetMs: number) {
+    const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    visualizer.drawVisualization(fakeClip({ clickOffsetMs }), 0);
+    const canvas = document.getElementById("waveform-canvas") as HTMLCanvasElement;
+    const calls: number[] = [];
+    visualizer.setClickHandler(ms => calls.push(ms));
+    return { visualizer, canvas, calls };
+  }
+
+  test("a click reports its time after the first recorded click", () => {
+    const { visualizer, canvas, calls } = setup(20);
+    canvas.dispatchEvent(mouse("mousedown", 100));
+    canvas.dispatchEvent(mouse("mouseup", 101));
+    expect(calls).toEqual([(visualizer as any).xToTime(101) - 20]);
+    expect(canvas.classList.contains("adding-clicks")).toBe(true);
+  });
+
+  test("a drag reports nothing", () => {
+    const { canvas, calls } = setup(0);
+    canvas.dispatchEvent(mouse("mousedown", 100));
+    canvas.dispatchEvent(mouse("mouseup", 150));
+    expect(calls).toEqual([]);
+  });
+
+  test("clearing the handler stops reporting", () => {
+    const { visualizer, canvas, calls } = setup(0);
+    visualizer.setClickHandler(null);
+    canvas.dispatchEvent(mouse("mousedown", 100));
+    canvas.dispatchEvent(mouse("mouseup", 100));
+    expect(calls).toEqual([]);
+    expect(canvas.classList.contains("adding-clicks")).toBe(false);
+  });
+});
+
+describe("refreshClicks", () => {
+  test("redraws the clicks without moving the view", () => {
+    const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    visualizer.drawVisualization(fakeClip({ audioBuffer: silentBuffer(60000), scheduledDurationMs: 60000 }), 0);
+    (visualizer as any).viewStartTime = 25000;
+    (visualizer as any).viewDuration = 10000;
+    const clicks = [{ delay: 500, level: 1, started: true, recording: true }];
+    visualizer.refreshClicks(clicks);
+    expect((visualizer as any).clicks).toBe(clicks);
+    expect((visualizer as any).viewStartTime).toBe(25000);
+    expect((visualizer as any).viewDuration).toBe(10000);
+  });
+});

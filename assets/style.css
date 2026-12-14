@@ -494,3 +494,17 @@ body.video-expanded {
     overflow: hidden;
   }
 }
+
+/* Click to add Custom Clicks */
+.block-control.add-mode-on {
+  color: #a55dfc !important;
+  opacity: 1 !important;
+}
+.block-element.adding-clicks {
+  border-color: #a55dfc;
+  border-width: 1.5px;
+}
+#waveform-canvas.adding-clicks {
+  border-color: #a55dfc;
+  box-shadow: 0 0 0 1px #a55dfc;
+}

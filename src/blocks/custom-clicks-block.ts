@@ -1,11 +1,17 @@
 import { Block } from "./block";
 import { Click, ClickState } from "./clicks";
-import { decodeClicksText, encodeClicksText, parseCustomClicks } from "./custom-clicks";
+import { decodeClicksText, encodeClicksText, insertClickAt, parseCustomClicks } from "./custom-clicks";
 
 export default class CustomClicksBlock extends Block {
   static readonly type = "clicks";
 
   private text: () => string;
+  private input: HTMLInputElement;
+  private envelope: HTMLElement;
+  private addIcon: HTMLElement;
+
+  // Set by BlockManager: the add-mode icon was clicked.
+  public onToggleAddMode: (block: CustomClicksBlock) => void = () => {};
 
   constructor(parent: HTMLElement, opts: any) {
     super();
@@ -26,7 +32,20 @@ export default class CustomClicksBlock extends Block {
 
     const input = document.getElementById(`${this.id}-text`) as HTMLInputElement;
     input.value = initText;
+    this.input = input;
     this.text = () => input.value;
+
+    // Add-mode icon, before the trash can. Its hover color comes from Block's
+    // shared hover handling; while add mode is on, CSS keeps it lit.
+    this.envelope = document.getElementById(this.id) as HTMLElement;
+    this.addIcon = document.createElement("i");
+    this.addIcon.classList.add("bi", "bi-crosshair", "bi-tiny", "block-control");
+    this.addIcon.style.display = "inline-block";
+    this.addIcon.setAttribute("hover-color", "#a55dfc");
+    this.addIcon.title = "Click the waveform to add clicks";
+    const rightControls = this.envelope.querySelector(".right-controls") as HTMLElement;
+    rightControls.insertBefore(this.addIcon, rightControls.firstChild);
+    this.addIcon.addEventListener("click", () => this.onToggleAddMode(this));
 
     const validate = () => {
       input.classList.toggle("is-invalid", parseCustomClicks(input.value) === null);
@@ -40,6 +59,29 @@ export default class CustomClicksBlock extends Block {
         e.stopPropagation();
       }
     });
+  }
+
+  setAddMode(on: boolean): void {
+    this.addIcon.classList.toggle("add-mode-on", on);
+    this.envelope.classList.toggle("adding-clicks", on);
+  }
+
+  // Adds a click `offsetMs` after this block's first click.
+  addClickAt(offsetMs: number): void {
+    const text = insertClickAt(this.input.value, offsetMs);
+    if (text === null) return;
+    this.input.value = text;
+    this.input.classList.remove("is-invalid");
+    this.input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  // A short message from the add-mode icon, such as why add mode can't start.
+  showNotice(message: string): void {
+    const Tooltip = (window as any).bootstrap?.Tooltip;
+    if (!Tooltip) return;
+    const tip = new Tooltip(this.addIcon, { title: message, trigger: "manual", placement: "left" });
+    tip.show();
+    setTimeout(() => tip.dispose(), 2500);
   }
 
   *clickIntervalGen(phase: "record" | "play", state: ClickState) {

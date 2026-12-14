@@ -1,5 +1,6 @@
 import BlockManager from "./blocks";
 import Drone from "./drone";
+import CustomClicksBlock from "./blocks/custom-clicks-block";
 import LatencyCompensator from "./latency";
 import PlayerDevice from "./player";
 import RecorderDevice from "./recorder";
@@ -84,6 +85,8 @@ class WebAudioRecorderController {
 
   private clipSettings: ClipSettings;
   private clip: Clip | null = null;
+  private addingBlock: CustomClicksBlock | null = null;
+  private recording = false;
 
   private recordSpeed = slideControls("rec-speed", {
     initial: 100,
@@ -141,10 +144,16 @@ class WebAudioRecorderController {
     this.blockManager.onPlaybackChanged = () => this.refreshPlayClicks();
     // A captured clip wasn't recorded against the blocks, so its clicks follow
     // the blocks as they're edited. A recording keeps the clicks it was made with.
+    this.blockManager.onAddClicksToggle = block => this.toggleAddClicks(block);
+    document.addEventListener("keydown", e => { if (e.key === "Escape") this.stopAddClicks(); });
     this.blockManager.onBlocksChanged = () => {
+      // The block in add mode was removed.
+      if (this.addingBlock && !this.blockManager.blocksOfType("clicks").includes(this.addingBlock)) {
+        this.stopAddClicks();
+      }
       if (!this.clip?.captured || this.visualizer.isPlaying()) return;
       this.clip.playClicks = this.blockManager.playClicks();
-      this.visualizer.drawVisualization(this.clip, this.silenceOffsetMs());
+      this.visualizer.refreshClicks(this.clip.playClicks);
     };
 
     const unlockAudio = () => {
@@ -257,6 +266,8 @@ class WebAudioRecorderController {
   }
 
   async record(): Promise<void> {
+    this.stopAddClicks();
+    this.recording = true;
     if (this.audioContext.state === "suspended") {
       await this.audioContext.resume();
     }
@@ -316,8 +327,10 @@ class WebAudioRecorderController {
     const videoBlob = this.videoStopPromise ? await this.videoStopPromise : null;
     this.videoStopPromise = null;
 
+    this.recording = false;
     const audioBuffer = this.recorder.getAudioBuffer();
     if (audioBuffer) {
+      this.stopAddClicks();  // a recording replaces the captured clip
       this.clip = new Clip(this.clipSettings, audioBuffer);
       this.clip.silenceOffsetMs = LoudnessAnalyzer.findFirstSoundMs(audioBuffer);
       if (videoBlob) {
@@ -333,6 +346,32 @@ class WebAudioRecorderController {
     if (audioBuffer && this.autoPlay()) {
       setTimeout(() => this.play(), 500);
     }
+  }
+
+  // Add mode: clicks on the waveform add clicks to one Custom Clicks block.
+  private toggleAddClicks(block: CustomClicksBlock): void {
+    if (this.addingBlock === block) return this.stopAddClicks();
+    if (this.recording) {
+      block.showNotice("Not while recording.");
+      return;
+    }
+    if (!this.clip?.captured) {
+      block.showNotice("Capture a clip from YouTube first.");
+      return;
+    }
+    this.stopAddClicks();
+    this.addingBlock = block;
+    block.setAddMode(true);
+    this.visualizer.setClickHandler(offsetMs => {
+      const blockStart = this.blockManager.blockStartMs(block);
+      if (blockStart !== null) block.addClickAt(offsetMs - blockStart);
+    });
+  }
+
+  private stopAddClicks(): void {
+    this.addingBlock?.setAddMode(false);
+    this.addingBlock = null;
+    this.visualizer.setClickHandler(null);
   }
 
   // Installs captured audio (Capture from YouTube) as the current clip, as

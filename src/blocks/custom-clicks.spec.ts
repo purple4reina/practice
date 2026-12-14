@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { decodeClicksText, encodeClicksText, parseCustomClicks } from "./custom-clicks";
+import { decodeClicksText, encodeClicksText, insertClickAt, parseCustomClicks } from "./custom-clicks";
 
 describe("parseCustomClicks", () => {
   test("explicit levels", () =>
@@ -25,4 +25,17 @@ describe("encodeClicksText / decodeClicksText", () => {
     expect(decodeClicksText(encodeClicksText(t))).toBe(t.replace(/\s+/g, " ")));
   test("the encoded form has no ':' or whitespace", () =>
     expect(encodeClicksText("1: 520, 2:498 510")).not.toMatch(/[:\s]/));
+});
+
+describe("insertClickAt", () => {
+  test("an empty block gets its first gap", () => expect(insertClickAt("", 512)).toBe("512"));
+  test("a click past the end adds a gap", () => expect(insertClickAt("1:500 2:500", 1250)).toBe("1:500 2:500 250"));
+  test("a click inside a gap splits it, keeping the written levels", () =>
+    expect(insertClickAt("1:500 2:500", 700)).toBe("1:500 2:200 300"));
+  test("a click before the first gap's end splits the first gap", () =>
+    expect(insertClickAt("1:500", 200)).toBe("1:200 300"));
+  test("ms are whole", () => expect(insertClickAt("", 511.6)).toBe("512"));
+  test.each([500, 1000, 0, -20])("a click at %s on or before an existing position changes nothing", (ms) =>
+    expect(insertClickAt("500 500", ms)).toBeNull());
+  test("invalid text changes nothing", () => expect(insertClickAt("abc", 300)).toBeNull());
 });

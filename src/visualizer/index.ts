@@ -213,6 +213,7 @@ export default class Visualizer {
 
     // Mouse events for dragging
     this.canvas.addEventListener('mousedown', (e) => {
+      this.clickDownX = e.offsetX;
       if (!this.isPlaybackActive && this.isScrollingEnabled && this.totalDuration > 0) {
         this.startDrag(e);
       }
@@ -227,8 +228,15 @@ export default class Visualizer {
       }
     });
 
-    this.canvas.addEventListener('mouseup', () => {
+    this.canvas.addEventListener('mouseup', (e) => {
       this.endDrag();
+      // A click that didn't drag, while not playing, goes to the click handler.
+      const handler = this.clickHandler;
+      if (handler && !this.isPlaybackActive && this.clickDownX !== null
+          && Math.abs(e.offsetX - this.clickDownX) <= Visualizer.CLICK_SLOP_PX) {
+        handler((this.xToTime(e.offsetX) - this.latency) * this.recordSpeed);
+      }
+      this.clickDownX = null;
     });
 
     // Wheel events - only handle trackpad pinch (Ctrl+wheel), ignore regular scrolling
@@ -264,8 +272,22 @@ export default class Visualizer {
     });
   }
 
+  private static readonly CLICK_SLOP_PX = 4;
+  private clickHandler: ((offsetMs: number) => void) | null = null;
+  private clickDownX: number | null = null;
+
+  // While set, a click on the waveform (not a drag) calls `handler` with the
+  // clicked time in ms after the first recorded click, in click-delay units.
+  public setClickHandler(handler: ((offsetMs: number) => void) | null): void {
+    this.clickHandler = handler;
+    this.canvas.classList.toggle("adding-clicks", handler !== null);
+    this.updateCursor();
+  }
+
   private updateCursor(): void {
-    if (!this.isPlaybackActive && this.isScrollingEnabled && this.totalDuration > 0) {
+    if (this.clickHandler) {
+      this.canvas.style.cursor = 'crosshair';
+    } else if (!this.isPlaybackActive && this.isScrollingEnabled && this.totalDuration > 0) {
       this.canvas.style.cursor = 'grab';
     } else {
       this.canvas.style.cursor = 'default';
@@ -566,6 +588,13 @@ export default class Visualizer {
 
     this.updateScrollingState();
     this.savedZoomFraction = null;
+    this.draw();
+  }
+
+  // New click lines for the same audio: keeps the view where it is, and skips
+  // re-analyzing the audio.
+  refreshClicks(clicks: Click[]): void {
+    this.clicks = clicks;
     this.draw();
   }
 

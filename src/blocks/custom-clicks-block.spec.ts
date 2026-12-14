@@ -116,4 +116,35 @@ describe("Custom Clicks", () => {
     const icon = block.querySelector(".block-title .info-icon.bi-info-circle") as HTMLElement;
     expect(icon.getAttribute("title")).toMatch(/gaps in ms/);
   });
+
+  test("blockStartMs: after a count-in recorded at 60 bpm", () => {
+    const m = load([START, metronomeParam(60), RECORD, beatsParam(4), customClicksParam("100"), STOP, DONE]);
+    const block = m.blocksOfType("clicks")[0];
+    expect(m.blockStartMs(block)).toBe(4000);
+  });
+
+  test("blockStartMs: first after Start Recording", () => {
+    const m = load([START, metronomeParam(60), beatsParam(4), RECORD, customClicksParam("100"), STOP, DONE]);
+    expect(m.blockStartMs(m.blocksOfType("clicks")[0])).toBe(0);
+  });
+
+  test("the add-mode icon asks the manager to toggle add mode", () => {
+    const m = load([START, RECORD, customClicksParam(""), STOP, DONE]);
+    const asked: unknown[] = [];
+    m.onAddClicksToggle = b => asked.push(b);
+    (document.querySelector("#blocks .block-clicks .bi-crosshair") as HTMLElement).click();
+    expect(asked).toEqual(m.blocksOfType("clicks"));
+  });
+
+  test("addClickAt updates the text and the URL", async () => {
+    const m = load([START, RECORD, customClicksParam("1:500"), STOP, DONE]);
+    const block = m.blocksOfType("clicks")[0] as any;
+    await urlRewritten();
+    block.addClickAt(800);
+    const input = document.querySelector("#blocks .block-clicks input") as HTMLInputElement;
+    expect(input.value).toBe("1:500 300");
+    const param = [...QueryParams.getAll()].find(([k]) => k === "clicks")![1];
+    expect(decodeClicksText(decodeURIComponent(param).replace(/^text:/, ""))).toBe("1:500 300");
+  });
 });
+
