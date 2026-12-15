@@ -1,9 +1,9 @@
 import { Click } from "../blocks/clicks";
 import { Clip } from "../clips";
 import {
-  boolSwitchControls,
   plusMinusControls,
 } from "../controls";
+import QueryParams from "../query-params";
 import {
   LoudnessAnalyzer,
   LoudnessData,
@@ -14,6 +14,35 @@ import {
 } from './tuner';
 import { noteDisplayName } from './pitch-track';
 import TimeBar from './time-bar';
+import {
+  SpectrogramResult,
+  SPECTROGRAM_BINS,
+  binMidi,
+} from './spectrogram';
+
+type VisualizationType = 'waveform' | 'spectrogram' | 'none';
+
+// Spectrogram display tuning (experimental).
+const SPECTROGRAM_FLOOR_DB = -55; // quieter than this (vs the clip's loudest bin) = background
+const SPECTROGRAM_TRIM_DB = -35; // pitch rows whose loudest moment is under this are trimmed off
+const SPECTROGRAM_TRIM_PAD_BINS = 3; // one semitone of margin above/below the trimmed range
+const SPECTROGRAM_HOP_MS = 5.8; // ~256 samples at 44.1 kHz
+// Background -> light purple -> app purple -> deep purple, as louder.
+const SPECTROGRAM_COLOR_STOPS: [number, number, number][] = [
+  [0xf8, 0xf9, 0xfa], [0xe6, 0xd4, 0xfe], [0xa5, 0x5d, 0xfc], [0x4b, 0x1d, 0x8f],
+];
+
+function buildSpectrogramLut(): Uint8ClampedArray {
+  const lut = new Uint8ClampedArray(256 * 3);
+  const segs = SPECTROGRAM_COLOR_STOPS.length - 1;
+  for (let i = 0; i < 256; i++) {
+    const v = (i / 255) * segs, k = Math.min(segs - 1, Math.floor(v)), fr = v - k;
+    for (let c = 0; c < 3; c++) {
+      lut[i * 3 + c] = SPECTROGRAM_COLOR_STOPS[k][c] * (1 - fr) + SPECTROGRAM_COLOR_STOPS[k + 1][c] * fr;
+    }
+  }
+  return lut;
+}
 
 export interface VisualizerOptions {
   width?: number;
@@ -160,7 +189,23 @@ export default class Visualizer {
   private audioBufferDurationMs: number = 0; // actual recorded buffer length (offset-adjusted) - ground truth for totalDuration
   private savedZoomFraction: number | null = null; // fraction of scheduledDurationMs visible; null = never manually zoomed
 
-  private enabled = boolSwitchControls('visualization-enabled', { initial: true });
+  private typeSelect = document.getElementById('visualization-type') as HTMLSelectElement;
+  private type: VisualizationType = 'waveform';
+
+  // Spectrogram: computed in a worker per clip/offset, then drawn per view.
+  private currentClip: Clip | null = null;
+  private currentOffsetSamples = 0;
+  private spectrogramWorker: Worker | null = null;
+  private spectrogramRequestId = 0;
+  private spectrogram: {
+    clip: Clip;
+    offsetSamples: number;
+    result: SpectrogramResult | null; // null while the worker is busy
+    loBin: number; // trimmed row range, inclusive
+    hiBin: number;
+  } | null = null;
+  private spectrogramImage: { key: string; image: ImageData } | null = null;
+  private static readonly SPECTROGRAM_LUT = buildSpectrogramLut();
   private statsDiv = document.getElementById('visualization-stats') as HTMLElement;
 
   // Hover tooltip naming the detected note under the cursor
@@ -194,6 +239,25 @@ export default class Visualizer {
     this.timeBar.onInput = (ms) => {
       if (!this.isPlaybackActive) this.setCursorMs(ms);
     };
+    this.setupTypeSelect();
+  }
+
+  private setupTypeSelect(): void {
+    let initial = QueryParams.get('visualization-type');
+    // The old on/off switch's saved "off" maps to None.
+    if (initial === null && QueryParams.get('visualization-enabled') === 'false') initial = 'none';
+    this.setType((initial as VisualizationType) ?? 'waveform');
+    this.typeSelect.addEventListener('change', () => this.setType(this.typeSelect.value as VisualizationType));
+  }
+
+  private setType(type: VisualizationType): void {
+    if (!['waveform', 'spectrogram', 'none'].includes(type)) type = 'waveform';
+    this.type = type;
+    this.typeSelect.value = type;
+    QueryParams.set('visualization-type', type);
+    document.getElementById('visualization')?.classList.toggle('show', type !== 'none');
+    if (type === 'spectrogram') this.ensureSpectrogram();
+    this.draw();
   }
 
   private setupCanvas(): void {
@@ -358,7 +422,9 @@ export default class Visualizer {
   // cursor position. Called on mousemove once armed, and again at the end of every
   // draw() so autoscroll during playback can't leave a stale note under a still cursor.
   private updateTooltip(): void {
-    const note = this.detectedNoteAt(this.lastMouseX);
+    const note = this.type === 'spectrogram'
+      ? this.spectrogramNoteAt(this.lastMouseY)
+      : this.detectedNoteAt(this.lastMouseX);
     if (!note) {
       this.hideTooltip();
       return;
@@ -611,6 +677,9 @@ export default class Visualizer {
     const offsetSamples = Math.floor((offsetMs / 1000) * clip.audioBuffer.sampleRate);
     this.loudnessData = this.loudnessAnalyzer.calculateLoudnessFromBuffer(clip.audioBuffer, undefined, offsetSamples);
     this.intonationData = this.computeIntonationData(clip, offsetSamples);
+    this.currentClip = clip;
+    this.currentOffsetSamples = offsetSamples;
+    if (this.type === 'spectrogram') this.ensureSpectrogram();
     this.clicks = clip.playClicks;
     this.recordSpeed = clip.recordSpeed;
     this.latency = clip.clickOffsetMs - offsetMs;
@@ -644,6 +713,56 @@ export default class Visualizer {
       this.intonationCache = { clip, offsetSamples, data };
     }
     return data;
+  }
+
+  // Starts the worker analysis for the current clip/offset unless it's cached or
+  // already running; draws when the result arrives.
+  private ensureSpectrogram(): void {
+    const clip = this.currentClip;
+    if (!clip) return;
+    const offsetSamples = this.currentOffsetSamples;
+    if (this.spectrogram?.clip === clip && this.spectrogram.offsetSamples === offsetSamples) return;
+    if (typeof Worker === 'undefined') return;
+
+    if (!this.spectrogramWorker) {
+      this.spectrogramWorker = new Worker(new URL('./spectrogram.worker.ts', import.meta.url), { type: 'module' });
+      this.spectrogramWorker.onmessage = (e: MessageEvent<{ id: number; result: SpectrogramResult }>) => {
+        if (e.data.id !== this.spectrogramRequestId || !this.spectrogram) return;
+        this.setSpectrogramResult(e.data.result);
+        this.draw();
+      };
+    }
+
+    const sampleRate = clip.audioBuffer.sampleRate;
+    // Hop must be a multiple of 64 so every octave's decimated hop stays whole.
+    const hop = Math.max(64, Math.round((SPECTROGRAM_HOP_MS / 1000) * sampleRate / 64) * 64);
+    const samples = clip.audioBuffer.getChannelData(0).slice(offsetSamples);
+    this.spectrogram = { clip, offsetSamples, result: null, loBin: 0, hiBin: SPECTROGRAM_BINS - 1 };
+    this.spectrogramImage = null;
+    this.spectrogramWorker.postMessage(
+      { id: ++this.spectrogramRequestId, samples, sampleRate, hop },
+      [samples.buffer],
+    );
+  }
+
+  // Stores the result and trims the row range to pitches that ever get loud.
+  private setSpectrogramResult(result: SpectrogramResult): void {
+    if (!this.spectrogram) return;
+    const { frames, bins, db } = result;
+    const rowMax = new Float32Array(bins).fill(-Infinity);
+    for (let f = 0; f < frames; f++) {
+      for (let b = 0; b < bins; b++) {
+        const v = db[f * bins + b];
+        if (v > rowMax[b]) rowMax[b] = v;
+      }
+    }
+    let lo = 0, hi = bins - 1;
+    while (lo < hi && rowMax[lo] < SPECTROGRAM_TRIM_DB) lo++;
+    while (hi > lo && rowMax[hi] < SPECTROGRAM_TRIM_DB) hi--;
+    this.spectrogram.result = result;
+    this.spectrogram.loBin = Math.max(0, lo - SPECTROGRAM_TRIM_PAD_BINS);
+    this.spectrogram.hiBin = Math.min(bins - 1, hi + SPECTROGRAM_TRIM_PAD_BINS);
+    this.spectrogramImage = null;
   }
 
   isPlaying(): boolean {
@@ -807,6 +926,9 @@ export default class Visualizer {
     this.loudnessData = [];
     this.intonationData = null;
     this.intonationCache = null;
+    this.currentClip = null;
+    this.spectrogram = null;
+    this.spectrogramImage = null;
     this.clicks = [];
     this.totalDuration = 0;
     this.isScrollingEnabled = false;
@@ -853,8 +975,11 @@ export default class Visualizer {
     this.ctx.fillStyle = backgroundColor;
     this.ctx.fillRect(0, 0, width, height);
 
-    // Draw pitch-colored background bands
-    if (this.loudnessData.length >= 2 && this.tuner.detectionEnabled()) {
+    const spectrogramMode = this.type === 'spectrogram';
+    if (spectrogramMode) {
+      this.drawSpectrogram();
+    } else if (this.loudnessData.length >= 2 && this.tuner.detectionEnabled()) {
+      // Draw pitch-colored background bands
       this.drawPitchBackground(this.loudnessData);
     }
 
@@ -867,7 +992,11 @@ export default class Visualizer {
       return;
     }
 
-    this.drawWaveform(this.loudnessData);
+    if (spectrogramMode) {
+      this.setStats(this.loudnessData.reduce((m, d) => Math.max(m, d.loudness), 0));
+    } else {
+      this.drawWaveform(this.loudnessData);
+    }
 
     // Draw grid on top of waveform fill so lines remain visible
     if (showGrid) {
@@ -903,12 +1032,15 @@ export default class Visualizer {
     // Horizontal grid lines (amplitude) - fewer lines since we have mirrored waveform
     const centerY = height / 2;
 
-    // Center line (emphasized)
-    this.ctx.lineWidth = 1;
-    this.ctx.beginPath();
-    this.ctx.moveTo(0, centerY);
-    this.ctx.lineTo(width, centerY);
-    this.ctx.stroke();
+    // Center line (emphasized) - the waveform's zero line; the spectrogram has none,
+    // so there it stays as faint as the other lines (the loop below draws it).
+    if (this.type !== 'spectrogram') {
+      this.ctx.lineWidth = 1;
+      this.ctx.beginPath();
+      this.ctx.moveTo(0, centerY);
+      this.ctx.lineTo(width, centerY);
+      this.ctx.stroke();
+    }
 
     const lineEveryLoudness = 50;
     const maxLoudness = Math.max(...this.loudnessData.map(d => d.loudness)) * 1000;
@@ -1035,6 +1167,75 @@ export default class Visualizer {
       }
       return null;
     });
+  }
+
+  // Paints the spectrogram over the whole canvas: time on x (same mapping as the
+  // waveform), pitch on y over the trimmed row range, louder = deeper purple.
+  private drawSpectrogram(): void {
+    const result = this.spectrogram?.result;
+    if (!this.spectrogram || !result) return;
+    const { width, height } = this.options;
+    const key = `${this.viewStartTime}|${this.viewDuration}|${result.frames}`;
+    if (this.spectrogramImage?.key !== key) {
+      this.spectrogramImage = { key, image: this.renderSpectrogram(result, this.spectrogram.loBin, this.spectrogram.hiBin, width, height) };
+    }
+    this.ctx.putImageData(this.spectrogramImage.image, 0, 0);
+  }
+
+  private renderSpectrogram(result: SpectrogramResult, lo: number, hi: number, width: number, height: number): ImageData {
+    const { frames, bins, frameMs, db } = result;
+    const image = this.ctx.createImageData(width, height);
+    const px = image.data, lut = Visualizer.SPECTROGRAM_LUT;
+    const bg = SPECTROGRAM_COLOR_STOPS[0];
+    const column = new Float32Array(bins);
+    const floor = SPECTROGRAM_FLOOR_DB;
+    // Precompute each pixel row's (fractional) bin; row 0 is the top (highest pitch).
+    const rowBin = new Float32Array(height);
+    for (let y = 0; y < height; y++) rowBin[y] = hi - ((y + 0.5) / height) * (hi - lo);
+
+    for (let x = 0; x < width; x++) {
+      const t0 = this.xToTime(x), t1 = this.xToTime(x + 1);
+      // Frames whose centers fall in this pixel column; at least the nearest one.
+      let f0 = Math.ceil(t0 / frameMs), f1 = Math.floor(t1 / frameMs);
+      if (f1 < f0) { f0 = f1 = Math.round((t0 + t1) / 2 / frameMs); }
+      f0 = Math.max(0, f0); f1 = Math.min(frames - 1, f1);
+      const hasData = f0 <= f1;
+      if (hasData) {
+        column.fill(-Infinity);
+        // Zoomed out, a column spans many frames: take the loudest (stride caps the cost).
+        const stride = Math.max(1, Math.floor((f1 - f0 + 1) / 16));
+        for (let f = f0; f <= f1; f += stride) {
+          const base = f * bins;
+          for (let b = lo; b <= hi; b++) {
+            const v = db[base + b];
+            if (v > column[b]) column[b] = v;
+          }
+        }
+      }
+      for (let y = 0; y < height; y++) {
+        const i = (y * width + x) * 4;
+        if (!hasData) {
+          px[i] = bg[0]; px[i + 1] = bg[1]; px[i + 2] = bg[2]; px[i + 3] = 255;
+          continue;
+        }
+        const fb = rowBin[y], b0 = Math.floor(fb), b1 = Math.min(hi, b0 + 1), fr = fb - b0;
+        const v = column[b0] * (1 - fr) + column[b1] * fr;
+        const level = Math.max(0, Math.min(255, Math.round(((v - floor) / -floor) * 255)));
+        px[i] = lut[level * 3]; px[i + 1] = lut[level * 3 + 1]; px[i + 2] = lut[level * 3 + 2]; px[i + 3] = 255;
+      }
+    }
+    return image;
+  }
+
+  // Note name nearest the given canvas y in spectrogram mode, e.g. "C#4/Db4".
+  private spectrogramNoteAt(canvasOffsetY: number): string | null {
+    if (!this.spectrogram?.result) return null;
+    const cssHeight = this.canvas.clientHeight || this.options.height;
+    const y = canvasOffsetY * (this.options.height / cssHeight);
+    const { loBin, hiBin } = this.spectrogram;
+    const bin = hiBin - (y / this.options.height) * (hiBin - loBin);
+    const midi = Math.round(binMidi(bin));
+    return noteDisplayName(`${CHROMATIC_NOTE_NAMES[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`);
   }
 
   private drawPitchBackground(data: LoudnessData[]): void {

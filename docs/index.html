@@ -6,8 +6,8 @@
     <title>Practice Recorder</title>
 
     <link rel="icon" href="/practice/assets/favicon-e0Td6Q3m.ico" />
-    <script type="module" crossorigin src="/practice/assets/index-D1eHf4B9.js"></script>
-    <link rel="stylesheet" crossorigin href="/practice/assets/index-C7xNCIRj.css">
+    <script type="module" crossorigin src="/practice/assets/index-CBLGOBA4.js"></script>
+    <link rel="stylesheet" crossorigin href="/practice/assets/index-BHMpbbBm.css">
   </head>
   <body>
     <div class="container">
@@ -194,13 +194,17 @@
         <hr></hr>
         <h6>Visualization</h6>
         <div class="offcanvas-section">
-          <!-- waveform -->
+          <!-- visualization type -->
           <div class="row">
-            <div class="col-8">
-              Waveform:
+            <div class="col-6">
+              Type:
             </div>
-            <div class="col input-group form-check form-switch">
-              <input class="form-check-input" id="visualization-enabled" type="checkbox" role="switch" data-bs-toggle="collapse" data-bs-target="#visualization" tabindex="10" checked>
+            <div class="col">
+              <select class="form-select border-secondary" id="visualization-type" tabindex="10">
+                <option value="waveform" selected>Waveform</option>
+                <option value="spectrogram">Spectrogram</option>
+                <option value="none">None</option>
+              </select>
             </div>
           </div>
           <div class="row">
