@@ -27,9 +27,11 @@ const SPECTROGRAM_FLOOR_DB = -55; // quieter than this (vs the clip's loudest bi
 const SPECTROGRAM_TRIM_DB = -35; // pitch rows whose loudest moment is under this are trimmed off
 const SPECTROGRAM_TRIM_PAD_BINS = 3; // one semitone of margin above/below the trimmed range
 const SPECTROGRAM_HOP_MS = 5.8; // ~256 samples at 44.1 kHz
-// Background -> light purple -> app purple -> deep purple, as louder.
+// Heatmap that stays purple for most of the range: background -> light purple ->
+// app purple -> deep purple, then only the loudest parts go magenta -> orange -> yellow.
 const SPECTROGRAM_COLOR_STOPS: [number, number, number][] = [
-  [0xf8, 0xf9, 0xfa], [0xe6, 0xd4, 0xfe], [0xa5, 0x5d, 0xfc], [0x4b, 0x1d, 0x8f],
+  [0xf8, 0xf9, 0xfa], [0xe6, 0xd4, 0xfe], [0xa5, 0x5d, 0xfc], [0x5b, 0x1d, 0xa8],
+  [0xc0, 0x26, 0x8a], [0xf5, 0x6a, 0x2a], [0xff, 0xd0, 0x3a],
 ];
 
 function buildSpectrogramLut(): Uint8ClampedArray {
