@@ -907,24 +907,7 @@ export default class Visualizer {
     return timestamps;
   }
 
-  // If the previous clip's first and last recording clicks are both already visible in the
-  // current viewport, the saved zoom isn't a meaningful "zoom" worth protecting, so drop it.
-  private clearZoomIfFullyVisible(): void {
-    if (this.savedZoomFraction === null || this.clicks.length === 0) return;
-    const timestamps = this.recordingClickTimestamps();
-    if (timestamps.length === 0) return;
-    const firstClick = timestamps[0];
-    const lastClick = timestamps[timestamps.length - 1];
-    const viewEnd = this.viewStartTime + this.viewDuration;
-    const bothVisible = firstClick >= this.viewStartTime && firstClick <= viewEnd
-      && lastClick >= this.viewStartTime && lastClick <= viewEnd;
-    if (bothVisible) {
-      this.savedZoomFraction = null;
-    }
-  }
-
   clear(): void {
-    this.clearZoomIfFullyVisible();
     this.loudnessData = [];
     this.intonationData = null;
     this.intonationCache = null;

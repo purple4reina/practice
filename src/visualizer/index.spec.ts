@@ -240,3 +240,73 @@ describe("playback cursor (time bar)", () => {
     expect((visualizer as any).timeBar.onSeek).toBe(cb);
   });
 });
+
+// The sticky-zoom contract: the fraction of the recording in view stays the
+// same from take to take, so at a faster record speed the same music is in view.
+describe("sticky zoom across takes", () => {
+  // Clicks one second apart that span the whole take.
+  function takeClicks(durationMs: number) {
+    return Array.from({ length: durationMs / 1000 }, () => ({ delay: 1000, level: 1, started: true, recording: true }));
+  }
+
+  function take(v: Visualizer, durationMs: number) {
+    v.clear(); // what Start Recording does before each take
+    v.drawVisualization(fakeClip({
+      audioBuffer: silentBuffer(durationMs),
+      scheduledDurationMs: durationMs,
+      playClicks: takeClicks(durationMs),
+    }), 0);
+  }
+
+  function pinch(v: Visualizer, deltaY: number, times = 1) {
+    const canvas = (v as any).canvas as HTMLCanvasElement;
+    for (let i = 0; i < times; i++) {
+      canvas.dispatchEvent(new WheelEvent("wheel", { deltaY, ctrlKey: true, cancelable: true }));
+    }
+  }
+
+  const viewDuration = (v: Visualizer) => (v as any).viewDuration as number;
+
+  test("a take longer than the default viewport opens at the default viewport", () => {
+    const v = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    take(v, 20000);
+    expect(viewDuration(v)).toBeLessThan(20000);
+  });
+
+  test("zooming out to the whole take keeps the whole take in view on the next take", () => {
+    const v = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    take(v, 20000);
+    pinch(v, 60, 20); // zoom all the way out
+    expect(viewDuration(v)).toBe(20000);
+    take(v, 20000);
+    expect(viewDuration(v)).toBe(20000);
+  });
+
+  test("the zoom survives listening to the take", () => {
+    const v = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    take(v, 20000);
+    pinch(v, 60, 20);
+    v.startPlayback(1, 0);
+    v.stopPlayback();
+    take(v, 20000);
+    expect(viewDuration(v)).toBe(20000);
+  });
+
+  test("the zoom keeps the same fraction of a faster (shorter) take in view", () => {
+    const v = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    take(v, 24000);
+    pinch(v, 60, 20);
+    expect(viewDuration(v)).toBe(24000);
+    take(v, 12000); // same music at double speed
+    expect(viewDuration(v)).toBe(12000);
+  });
+
+  test("a partial zoom keeps the same fraction across takes", () => {
+    const v = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    take(v, 24000);
+    pinch(v, -30, 5); // zoom in
+    const fraction = viewDuration(v) / 24000;
+    take(v, 12000);
+    expect(viewDuration(v) / 12000).toBeCloseTo(fraction, 5);
+  });
+});
