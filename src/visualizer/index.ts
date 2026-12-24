@@ -1028,7 +1028,7 @@ export default class Visualizer {
     }
 
     const lineEveryLoudness = 50;
-    const maxLoudness = Math.max(...this.loudnessData.map(d => d.loudness)) * 1000;
+    const maxLoudness = this.loudnessData.reduce((m, d) => Math.max(m, d.loudness), 0) * 1000;
     const maxAmplitude = height * 0.4; // Use 40% of height for each side (80% total)
     const offsetDistance = lineEveryLoudness * maxAmplitude / maxLoudness;
 
@@ -1290,7 +1290,7 @@ export default class Visualizer {
     if (visibleData.length === 0) return;
 
     // Find maximum loudness for dynamic scaling
-    const maxLoudness = Math.max(...data.map(d => d.loudness));
+    const maxLoudness = data.reduce((m, d) => Math.max(m, d.loudness), 0);
     if (maxLoudness === 0) return; // Avoid division by zero
 
     this.setStats(maxLoudness);

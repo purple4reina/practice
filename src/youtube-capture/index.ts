@@ -9,7 +9,7 @@ declare const YT: any;
 const LEAD_IN_S = 1;
 // ...and runs this long past Stop.
 const TAIL_S = 0.3;
-const MAX_CAPTURE_S = 5 * 60;
+const MAX_CAPTURE_S = 20 * 60;  // captures are held uncompressed, ~23 MB a minute
 // Give up if the video hasn't started playing from the right place by then.
 const START_TIMEOUT_MS = 15000;
 const CHUNK = 4096;
@@ -203,7 +203,7 @@ export default class YouTubeCapture {
     if (!this.player || !this.videoId) return this.showError("Load a video first.");
     if (start === null || stop === null) return this.showError("Start and Stop must be times like 2:30.");
     if (stop <= start) return this.showError("Stop must be after Start.");
-    if (stop - start > MAX_CAPTURE_S) return this.showError("Captures can be at most 5 minutes long.");
+    if (stop - start > MAX_CAPTURE_S) return this.showError("Captures can be at most 20 minutes long.");
     const duration = this.player.getDuration();
     if (duration > 0 && start >= duration) return this.showError(`The video is only ${formatTime(duration)} long.`);
 
