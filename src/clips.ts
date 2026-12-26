@@ -7,7 +7,7 @@ export const DEFAULT_POSTLAY_MS = 350;
 // value, so that setting already holds this much prelay. Keep it at 100 even if
 // DEFAULT_PRELAY_MS changes, or every tuned setting goes wrong.
 const LATENCY_TUNED_PRELAY_MS = 100;
-// How long endRecording() waits after the recorder's own stop.
+// How long endRecording() waits after the last click and its postlay.
 const STOP_GRACE_MS = 100;
 
 export class ClipSettings {
@@ -40,7 +40,7 @@ export class ClipSettings {
     this.recordingPrelay = prelayMs;
     this.recordPostlay = postlayMs;
 
-    const { firstClickMs, lastClickEndMs } = this.getRecordDelays();
+    const { firstClickMs, lastClickEndMs, trackEndMs } = this.getRecordDelays();
 
     // recorder.start() fires this long after the record button; the metronome's
     // first click follows `recordingPrelay` after that.
@@ -59,7 +59,10 @@ export class ClipSettings {
     // even finishes its nominal duration, let alone decays.
     this.stopRecordingDelay =
       this.recordingPrelay + lastClickEndMs / this.recordSpeed + this.recordPostlay;
-    this.stopDelay = this.stopRecordingDelay + STOP_GRACE_MS;
+    // The metronome outlives the recorder when blocks follow Stop Recording.
+    // With none, trackEndMs equals lastClickEndMs.
+    this.stopDelay =
+      this.recordingPrelay + trackEndMs / this.recordSpeed + this.recordPostlay + STOP_GRACE_MS;
 
     this.latency = latency;
     this.videoEnabled = videoEnabled;
@@ -67,8 +70,9 @@ export class ClipSettings {
   }
 
   // Onset (unscaled ms, from the start of the click track) of the first
-  // *recorded* click, and the point where the last recorded click's own
-  // interval ends (its onset + its own delay). BlockManager appends a
+  // *recorded* click, the point where the last recorded click's own interval
+  // ends (its onset + its own delay), and the point where the last click's
+  // interval ends, recorded or not. BlockManager appends a
   // synthetic end-marker as the final click, so it's dropped here.
   private getRecordDelays() {
     const clicks = this.recordClicks.slice(0, -1);
@@ -85,7 +89,7 @@ export class ClipSettings {
       }
       elapsed += click.delay;
     }
-    return { firstClickMs, lastClickEndMs };
+    return { firstClickMs, lastClickEndMs, trackEndMs: elapsed };
   }
 }
 

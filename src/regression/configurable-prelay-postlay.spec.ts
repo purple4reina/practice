@@ -18,9 +18,8 @@
 //      prelay was bumped to 350 and the overlay was not.
 //   3. A clip keeps the prelay it was recorded with.
 //   4. The end-of-take timer (stopDelay) waits a fixed grace after the recorder
-//      stops. It used to reuse the prelay as that grace, so a 0ms prelay left
-//      no grace, and a long prelay kept the take open (clicks after "stop"
-//      kept sounding) for that long.
+//      stops and any clicks after "stop" have sounded. It used to reuse the
+//      prelay as that grace, so a 0ms prelay left no grace.
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import Visualizer from "../visualizer";
 import { PlaybackMetronome, RecordingMetronome } from "../metronome";
@@ -168,14 +167,17 @@ describe("buffer geometry sweep: every block template, record speed, prelay and 
 });
 
 describe("end-of-take timer", () => {
-  // stopDelay fires endRecording(); it must trail the recorder's own stop by
-  // the same grace whatever the pads are.
+  // stopDelay fires endRecording(); it must trail the recorder's own stop, plus
+  // any clicks after "stop", by the same grace whatever the pads are.
   test.each(PRELAYS.flatMap(prelayMs => POSTLAYS.map(postlayMs => ({ prelayMs, postlayMs }))))(
-    "waits 100ms after the recorder stops: prelay=$prelayMs postlay=$postlayMs",
+    "waits 100ms after the recorder and any later clicks: prelay=$prelayMs postlay=$postlayMs",
     ({ prelayMs, postlayMs }) => {
       for (const { params } of TEMPLATES) {
-        const { settings } = take(params, 0.55, 165, { prelayMs, postlayMs });
-        expect(settings.stopDelay - settings.stopRecordingDelay).toBeCloseTo(100, 6);
+        const { recordClicks, settings } = take(params, 0.55, 165, { prelayMs, postlayMs });
+        const laterMs = recordClicks.slice(0, -1)
+          .filter(c => !c.recording && recordClicks.indexOf(c) > recordClicks.findIndex(r => r.recording))
+          .reduce((sum, c) => sum + c.delay, 0) / 0.55;
+        expect(settings.stopDelay - settings.stopRecordingDelay).toBeCloseTo(100 + laterMs, 6);
       }
     },
   );

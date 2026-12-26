@@ -263,7 +263,21 @@ export default class BlockManager {
     const clicks: Click[] = [];
     const state = new ClickState(phase);
     let lastRecording = false;
+    // The end marker is a beat like any other, so it takes the next note of any MIDI
+    // notation that has one more note than the blocks gave it beats.
+    const endMarker = (): Click => {
+      const [finalNote] = state.getMidiNotesForBeat(END_MARKER_MS);
+      return {
+        delay: END_MARKER_MS,
+        level: state.getLevel(),
+        started: true,
+        recording: lastRecording,
+        midiNotes: finalNote ? [{ ...finalNote, offsetMs: 0, durationMs: END_MARKER_MS }] : undefined,
+      };
+    };
+    let marker: Click | null = null;
     for (const block of this.blocks) {
+      const wasRecording = state.recording;
       for (const click of block.clickIntervalGen(phase, state)) {
         if (!click.started) continue;
         if (phase == "record" || click.recording) {
@@ -271,17 +285,13 @@ export default class BlockManager {
           lastRecording = click.recording;
         }
       }
+      // Playback ends at Stop Recording, so take its marker before later blocks
+      // change the state. An open accelerando still has recorded clicks to come.
+      if (phase == "play" && wasRecording && !state.recording && !state.accel.enabled) {
+        marker = endMarker();
+      }
     }
-    // The end marker is a beat like any other, so it takes the next note of any MIDI
-    // notation that has one more note than the blocks gave it beats.
-    const [finalNote] = state.getMidiNotesForBeat(END_MARKER_MS);
-    clicks.push({
-      delay: END_MARKER_MS,
-      level: state.getLevel(),
-      started: true,
-      recording: lastRecording,
-      midiNotes: finalNote ? [{ ...finalNote, offsetMs: 0, durationMs: END_MARKER_MS }] : undefined,
-    });
+    clicks.push(marker ?? endMarker());
     return clicks;
   }
 
