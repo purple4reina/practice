@@ -233,6 +233,28 @@ describe("playback cursor (time bar)", () => {
     visualizer.stopPlayback();
   });
 
+  // Zoomed views have fractional durations, so the end-clamped view's end can
+  // round to just under the clip's end. That must not read as "still scrolling".
+  test("the red line keeps moving to the end of the clip at any zoom", () => {
+    const ctx = installFakeCanvasContext();
+    const visualizer = setup(41234);
+    const v = visualizer as any;
+    const total = visualizer.durationMs();
+    const frozen: number[] = [];
+    for (let i = 0; i < 200; i++) {
+      v.viewDuration = total * (0.1 + i * 0.00137);
+      vi.setSystemTime(1_000_000);
+      visualizer.startPlayback(1, 0);
+      vi.setSystemTime(1_000_000 + total - v.viewDuration * 0.1);
+      v.draw();
+      v.draw();
+      const x = ctx.lineTo.mock.lastCall[0]; // the red line is drawn last
+      if (Math.abs(x / v.options.width - 0.9) > 0.01) frozen.push(i);
+      visualizer.stopPlayback();
+    }
+    expect(frozen).toEqual([]);
+  });
+
   test("onSeek set on the visualizer reaches the time bar", () => {
     const visualizer = setup();
     const cb = vi.fn();

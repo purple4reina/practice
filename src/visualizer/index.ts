@@ -1475,8 +1475,6 @@ export default class Visualizer {
   }
 
   private drawPlaybackPosition(): void {
-    const { width, height } = this.options;
-
     // Calculate current playback position in milliseconds
     const elapsedTime = this.elapsedMs();
 
@@ -1491,27 +1489,9 @@ export default class Visualizer {
     // Update viewport if scrolling is enabled
     this.updateViewport(elapsedTime);
 
-    // Calculate x position based on whether we're scrolling or not
-    let x: number;
-
-    if (this.isScrollingEnabled) {
-      // Check if we're in the scrolling region
-      const markerTimePosition = this.viewStartTime + (this.viewDuration * this.playbackMarkerPosition);
-      const viewEndTime = this.viewStartTime + this.viewDuration;
-
-      if (elapsedTime >= markerTimePosition && viewEndTime < this.totalDuration) {
-        // We're scrolling - keep marker at fixed position
-        x = width * this.playbackMarkerPosition;
-      } else {
-        // We're either before scrolling starts or after scrolling ends
-        x = this.timeToX(elapsedTime);
-      }
-    } else {
-      // No scrolling - normal behavior
-      x = this.timeToX(elapsedTime);
-    }
-
-    this.drawPositionLine(x);
+    // While scrolling, updateViewport() has just put the view where this lands on
+    // the fixed marker position, so there's no need to special-case it.
+    this.drawPositionLine(this.timeToX(elapsedTime));
   }
 
   private drawPositionLine(x: number): void {
