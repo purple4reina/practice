@@ -6,6 +6,17 @@ body {
   padding: 10px 20px;
 }
 
+/* Each mode hides the other's elements (see src/mode.ts) */
+body.basic-mode .scientific-only,
+body:not(.basic-mode) .basic-only {
+  display: none !important;
+}
+
+/* Basic mode's blocks are fixed: no move or delete icons */
+#basic-blocks .block-control {
+  display: none !important;
+}
+
 div#main {
   background-color: white;
   border-radius: 13px;
@@ -264,7 +275,7 @@ input[type=range] {
   z-index: 1000;
 }
 
-body.video-expanded {
+body.video-expanded:not(.basic-mode) {
   padding-right: calc(20px + 100vh * 9 / 16);
 }
 

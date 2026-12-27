@@ -1,4 +1,5 @@
 import QueryParams from "../query-params";
+import { isBasicMode } from "../mode";
 
 class FractionControls {
   private numerator: number = 1;
@@ -36,6 +37,7 @@ class FractionControls {
 
     if (opts.arrowKeys) {
       document.addEventListener("keydown", (e) => {
+        if (isBasicMode()) return;
         const activeElement = document.activeElement as HTMLInputElement;
         if (activeElement.tagName !== "INPUT" || activeElement.role === "switch") {
           if (e.key === "ArrowRight") {

@@ -43,11 +43,12 @@ abstract class Metronome {
   public enabled;
   protected clickSilencing = () => 0;
   protected flash = () => false;
+  protected maxLateSec = Infinity; // clicks later than this are dropped
 
-  constructor(prefix: string, audioContext: AudioContext) {
+  constructor(audioContext: AudioContext, enabled: () => boolean) {
     this.audioContext = audioContext;
     this.synth = new Synth(audioContext);
-    this.enabled = boolSwitchControls(`${prefix}-metronome-enabled`, { initial: true });
+    this.enabled = enabled;
   }
 
   private createClickSound(when: number, click: Click) {
@@ -100,7 +101,8 @@ abstract class Metronome {
     while (this.nextClickTime < this.audioContext.currentTime + (this.scheduleLookahead / 1000)) {
       const { value, done } = this.clickIter.next();
       if (done) return;
-      if (this.nextClickTime >= this.skipBefore) {
+      const late = this.audioContext.currentTime - this.nextClickTime;
+      if (this.nextClickTime >= this.skipBefore && late <= this.maxLateSec) {
         this.createClickSound(this.nextClickTime, value);
       }
       this.nextClickTime += (value.delay / this.playbackRate / 1000);
@@ -113,7 +115,7 @@ abstract class Metronome {
 
   // `skipBefore`: clicks due before this audio-context time are passed over
   // silently, so playback that starts mid-clip doesn't sound them all at once.
-  _start(startTime: number, clicks: Click[], playbackRate: number, pitchMultiplier: number = 1, skipBefore: number = -Infinity) {
+  _start(startTime: number, clicks: Iterable<Click>, playbackRate: number, pitchMultiplier: number = 1, skipBefore: number = -Infinity) {
     if (this.isPlaying) {
       this.stop();
     }
@@ -149,8 +151,8 @@ abstract class Metronome {
 }
 
 export class RecordingMetronome extends Metronome {
-  protected flash = boolSwitchControls("rec-click-flash", { initial: false });
-  protected clickSilencing = slideControls("rec-silencing", {
+  public flash = boolSwitchControls("rec-click-flash", { initial: false });
+  public clickSilencing = slideControls("rec-silencing", {
     initial: 0,
     min: 0,
     max: 100,
@@ -160,7 +162,7 @@ export class RecordingMetronome extends Metronome {
   });
 
   constructor(audioContext: AudioContext) {
-    super("rec", audioContext);
+    super(audioContext, boolSwitchControls("rec-metronome-enabled", { initial: true }));
   }
 
   start(startTime: number, clipSettings: ClipSettings) {
@@ -174,11 +176,27 @@ export class RecordingMetronome extends Metronome {
 
 export class PlaybackMetronome extends Metronome {
   constructor(audioContext: AudioContext) {
-    super("play", audioContext);
+    super(audioContext, boolSwitchControls("play-metronome-enabled", { initial: true }));
   }
 
   start(audioStartTime: number, clip: Clip, playbackRate: number, offsetMs: number = 0) {
     const startTime = audioStartTime + (clip.clickOffsetMs - offsetMs) / playbackRate / 1000;
     super._start(startTime, clip.playClicks.filter(c => c.recording), playbackRate * clip.recordSpeed, playbackRate, audioStartTime - 0.001);
+  }
+}
+
+// Basic mode's metronome: always audible, and runs until stopped. If the page
+// stalls it drops the clicks it missed rather than sounding them all at once.
+export class EndlessMetronome extends Metronome {
+  protected maxLateSec = 0.1;
+
+  constructor(audioContext: AudioContext, flash: () => boolean, clickSilencing: () => number) {
+    super(audioContext, () => true);
+    this.flash = flash;
+    this.clickSilencing = clickSilencing;
+  }
+
+  start(startTime: number, clicks: Iterable<Click>) {
+    super._start(startTime, clicks, 1);
   }
 }

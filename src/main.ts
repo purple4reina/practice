@@ -1,3 +1,4 @@
+import BasicMetronome from "./basic-metronome";
 import BlockManager from "./blocks";
 import Drone from "./drone";
 import CustomClicksBlock from "./blocks/custom-clicks-block";
@@ -11,6 +12,7 @@ import VideoRecorderDevice from "./video-recorder";
 import Visualizer from "./visualizer";
 import googleLogin, { googleSignOut } from "./login";
 import QueryParams from "./query-params";
+import { Mode, initModes, isBasicMode } from "./mode";
 import { recordingPadControls } from "./recording-pads";
 import { syncEnabled } from "./firebase-config";
 import {
@@ -24,6 +26,7 @@ import {
   slideControls,
 } from "./controls";
 import {
+  EndlessMetronome,
   RecordingMetronome,
   PlaybackMetronome,
 } from "./metronome";
@@ -67,6 +70,10 @@ class WebAudioRecorderController {
   private blockManager = new BlockManager();
   private recordingMetronome = new RecordingMetronome(this.audioContext);
   private playbackMetronome = new PlaybackMetronome(this.audioContext);
+  private basicMetronome = new BasicMetronome(
+    this.audioContext,
+    new EndlessMetronome(this.audioContext, this.recordingMetronome.flash, this.recordingMetronome.clickSilencing),
+  );
   private visualizer = new Visualizer(this.audioContext);
   private audioLatencyCompensator = new LatencyCompensator("audio-latency-compensator", "latency-compensation", 145);
   private videoLatencyCompensator = new LatencyCompensator("video-latency-compensator", "video-latency-compensation", 0);
@@ -87,6 +94,7 @@ class WebAudioRecorderController {
   private clip: Clip | null = null;
   private addingBlock: CustomClicksBlock | null = null;
   private recording = false;
+  private capturing = false;  // the microphone (and camera) setup has been started
   private addingClicksLabel = document.getElementById("adding-clicks-label") as HTMLElement;
 
   private recordSpeed = slideControls("rec-speed", {
@@ -110,11 +118,9 @@ class WebAudioRecorderController {
       play: this.play.bind(this),
       stopPlaying: this.stopPlaying.bind(this),
       toStart: () => this.seek(0),
+      toggleBasic: () => this.basicMetronome.toggle(),
     });
     this.visualizer.onSeek = ms => this.seek(ms);
-    this.recorder.initialize().catch(error => {
-      console.error("Failed to initialize recorder:", error);
-    });
     this.clipSettings = this.getClipSettings();
 
     document.getElementById("download")?.addEventListener("click", () => {
@@ -132,7 +138,6 @@ class WebAudioRecorderController {
         .catch(e => console.warn("YouTube capture unavailable", e));
     }
 
-    this.setupVideoToggle();
     this.setupVideoExpandButton();
 
     document.getElementById("skip-silence")?.addEventListener("click", () => {
@@ -160,6 +165,9 @@ class WebAudioRecorderController {
       this.visualizer.refreshClicks(this.clip.playClicks);
     };
 
+    initModes(mode => this.onModeChange(mode));
+    if (!isBasicMode()) this.setupCapture();
+
     const unlockAudio = () => {
       this.audioContext.resume();
       document.removeEventListener('touchstart', unlockAudio);
@@ -167,6 +175,33 @@ class WebAudioRecorderController {
     };
     document.addEventListener('touchstart', unlockAudio);
     document.addEventListener('click', unlockAudio);
+  }
+
+  // Asks for the microphone, and the camera if video is on. Basic mode never
+  // records, so this waits until Scientific mode is first shown.
+  private setupCapture(): void {
+    if (this.capturing) return;
+    this.capturing = true;
+    this.recorder.initialize().catch(error => {
+      console.error("Failed to initialize recorder:", error);
+    });
+    this.setupVideoToggle();
+  }
+
+  // Stops whatever the mode being left was doing.
+  private onModeChange(mode: Mode): void {
+    if (mode === "scientific") {
+      this.basicMetronome.stop();
+      this.setupCapture();
+      return;
+    }
+    this.stopAddClicks();
+    if (this.recording) void this.stopRecording();
+    if (this.visualizer.isPlaying()) this.stopPlaying();
+  }
+
+  private autoPlaySoon(): void {
+    setTimeout(() => { if (!isBasicMode()) this.play(); }, 500);
   }
 
   private setupVideoToggle(): void {
@@ -283,6 +318,7 @@ class WebAudioRecorderController {
     this.stopMetronomes();
     this.visualizer.clear();
     await sleep(100);
+    if (isBasicMode()) return;  // switched while getting ready
 
     this.clipSettings = this.getClipSettings();
 
@@ -349,7 +385,7 @@ class WebAudioRecorderController {
       if (audioBuffer) this.visualizer.setCursorMs(0);
     }
     if (audioBuffer && this.autoPlay()) {
-      setTimeout(() => this.play(), 500);
+      this.autoPlaySoon();
     }
   }
 
@@ -391,7 +427,7 @@ class WebAudioRecorderController {
     this.visualizer.drawVisualization(this.clip, this.silenceOffsetMs());
     this.visualizer.setCursorMs(0);
     if (this.autoPlay()) {
-      setTimeout(() => this.play(), 500);
+      this.autoPlaySoon();
     }
   }
 

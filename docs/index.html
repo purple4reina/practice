@@ -6,14 +6,14 @@
     <title>Practice Recorder</title>
 
     <link rel="icon" href="/practice/assets/favicon-e0Td6Q3m.ico" />
-    <script type="module" crossorigin src="/practice/assets/index-lB4Z2w5o.js"></script>
-    <link rel="stylesheet" crossorigin href="/practice/assets/index-BHMpbbBm.css">
+    <script type="module" crossorigin src="/practice/assets/index-D6MkKQfM.js"></script>
+    <link rel="stylesheet" crossorigin href="/practice/assets/index-Bo7RPDQd.css">
   </head>
   <body>
     <div class="container">
       <div class="row align-items-center">
         <div class="col">
-          <h1>Practice Recorder</h1>
+          <h1 class="app-title">Practice Recorder</h1>
         </div>
         <div class="col-auto text-right" id="user"></div>
         <div class="col-auto">
@@ -23,6 +23,16 @@
         </div>
       </div>
     <div class="container text-center" id="main">
+      <div class="basic-only">
+        <div class="row">
+          <div class="col">
+            <i id="basic-play" class="bi bi-play-circle" style="display:inline-block"></i>
+            <i id="basic-playing" class="bi bi-play-circle blinking" style="display:none"></i>
+          </div>
+        </div>
+        <div class="container" id="basic-blocks"></div>
+      </div>
+      <div class="scientific-only">
       <div class="row">
         <div class="col">
           <i id="record" class="bi bi-record-circle" style="display:inline-block"></i>
@@ -104,18 +114,31 @@
       <div>
         <button class="btn" id="download" type="button">Download</button>
       </div>
+      </div>
     </div>
 
     <div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasRight" aria-labelledby="offcanvasRightLabel">
       <div class="offcanvas-header">
-        <h5 class="offcanvas-title" id="offcanvasRightLabel">Welcome to Practice Recorder!</h5>
+        <h5 class="offcanvas-title" id="offcanvasRightLabel">Welcome to <span class="app-title">Practice Recorder</span>!</h5>
         <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
       </div>
       <div class="offcanvas-body container">
         <h6>General</h6>
         <div class="offcanvas-section">
+          <!-- mode -->
+          <div class="row">
+            <div class="col-6">
+              Mode:
+            </div>
+            <div class="col">
+              <select class="form-select border-secondary" id="mode">
+                <option value="basic">Basic</option>
+                <option value="scientific" selected>Scientific</option>
+              </select>
+            </div>
+          </div>
           <!-- skip silence -->
-          <div class="row info-row">
+          <div class="row info-row scientific-only">
             <div class="col-8">
               Skip Silence:
               <i class="bi bi-info-circle bi-tiny info-icon" tabindex="0"
@@ -128,7 +151,7 @@
             </div>
           </div>
           <!-- auto play -->
-          <div class="row">
+          <div class="row scientific-only">
             <div class="col-8">
               Auto Play:
             </div>
@@ -141,7 +164,7 @@
         <h6>Metronome</h6>
         <div class="offcanvas-section">
           <!-- recording metronome -->
-          <div class="row">
+          <div class="row scientific-only">
             <div class="col-8">
               Recording Metronome:
             </div>
@@ -150,7 +173,7 @@
             </div>
           </div>
           <!-- playback metronome -->
-          <div class="row">
+          <div class="row scientific-only">
             <div class="col-8">
               Playback Metronome:
             </div>
@@ -179,9 +202,9 @@
             </div>
           </div>
         </div>
-        <hr></hr>
-        <h6>Video</h6>
-        <div class="offcanvas-section">
+        <hr class="scientific-only"></hr>
+        <h6 class="scientific-only">Video</h6>
+        <div class="offcanvas-section scientific-only">
           <div class="row">
             <div class="col-8">
               Video:
@@ -191,9 +214,9 @@
             </div>
           </div>
         </div>
-        <hr></hr>
-        <h6>Visualization</h6>
-        <div class="offcanvas-section">
+        <hr class="scientific-only"></hr>
+        <h6 class="scientific-only">Visualization</h6>
+        <div class="offcanvas-section scientific-only">
           <!-- visualization type -->
           <div class="row">
             <div class="col-6">
@@ -233,7 +256,7 @@
             <span id="tapper-display" class="badge text-bg-secondary"></span>
           </button>
           <!-- youtube capture -->
-          <button id="youtube-capture-open" class="btn btn-outline-secondary" type="button" hidden>Capture from YouTube</button>
+          <button id="youtube-capture-open" class="scientific-only btn btn-outline-secondary" type="button" hidden>Capture from YouTube</button>
           <!-- drone -->
           <div class="input-group">
             <button class="btn btn-outline-secondary" id="drone" type="button" tabindex="-1">Drone</button>
@@ -261,9 +284,9 @@
             </select>
           </div>
         </div>
-        <hr></hr>
-        <h6>Saves</h6>
-        <div class="offcanvas-section">
+        <hr class="scientific-only"></hr>
+        <h6 class="scientific-only">Saves</h6>
+        <div class="offcanvas-section scientific-only">
           <div id="saves"></div>
           <div class="input-group" id="save-new-group-1">
             <button class="btn btn-outline-secondary" id="save-new" type="button">
@@ -283,9 +306,9 @@
             </button>
           </div>
         </div>
-        <hr></hr>
-        <h6>Advanced</h6>
-        <div class="offcanvas-section">
+        <hr class="scientific-only"></hr>
+        <h6 class="scientific-only">Advanced</h6>
+        <div class="offcanvas-section scientific-only">
           <!-- audio latency -->
           <div class="row">
             <div class="col-5">

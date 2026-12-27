@@ -1,4 +1,5 @@
 import { State } from "../state";
+import { isBasicMode } from "../mode";
 
 export default class PlayRecordControls {
   private recordIcon = document.getElementById("record");
@@ -15,7 +16,7 @@ export default class PlayRecordControls {
     this.showControls([this.recordIcon]);
   }
 
-  initializeEventListeners(callbacks: { record: () => void, stopRecording: () => void, play: () => void, stopPlaying: () => void, toStart: () => void }): void {
+  initializeEventListeners(callbacks: { record: () => void, stopRecording: () => void, play: () => void, stopPlaying: () => void, toStart: () => void, toggleBasic: () => void }): void {
     this.recordIcon?.addEventListener("click", callbacks.record.bind(this));
     this.recordingIcon?.addEventListener("click", callbacks.stopRecording.bind(this));
     this.playIcon?.addEventListener("click", callbacks.play.bind(this));
@@ -25,7 +26,11 @@ export default class PlayRecordControls {
       if (this.offCanvass) return;
       if (e.key === " ") {
         e.preventDefault();
-        if (this.state === State.RECORDING) {
+        if (isBasicMode()) {
+          if (e.repeat) return;
+          (document.activeElement as HTMLElement | null)?.blur();  // commits a value still being typed
+          callbacks.toggleBasic();
+        } else if (this.state === State.RECORDING) {
           callbacks.stopRecording();
         } else if (this.state === State.PLAYING) {
           callbacks.stopPlaying();
@@ -40,6 +45,7 @@ export default class PlayRecordControls {
         // Moves the time bar cursor to the start (YouTube's keys; the arrow keys
         // already change playback speed), unless the key is for a text field,
         // a browser shortcut (Cmd+0 resets zoom) or a held-down repeat.
+        if (isBasicMode()) return;
         const t = e.target as HTMLElement | null;
         if (t?.closest?.("input, textarea, select, [contenteditable]")) return;
         if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;

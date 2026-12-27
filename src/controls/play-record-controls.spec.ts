@@ -2,7 +2,7 @@ import { expect, test, beforeEach, vi } from "vitest";
 import PlayRecordControls from "./play-record-controls";
 import { resetDom } from "../test-support/dom";
 
-let callbacks: { record: any; stopRecording: any; play: any; stopPlaying: any; toStart: any };
+let callbacks: { record: any; stopRecording: any; play: any; stopPlaying: any; toStart: any; toggleBasic: any };
 let controls: PlayRecordControls;
 let controllers: AbortController[] = [];
 
@@ -16,7 +16,7 @@ beforeEach(() => {
   vi.spyOn(document, "addEventListener").mockImplementation((type: any, fn: any, opts?: any) =>
     realAdd(type, fn, { ...(typeof opts === "object" ? opts : {}), signal: ac.signal }));
   resetDom();
-  callbacks = { record: vi.fn(), stopRecording: vi.fn(), play: vi.fn(), stopPlaying: vi.fn(), toStart: vi.fn() };
+  callbacks = { record: vi.fn(), stopRecording: vi.fn(), play: vi.fn(), stopPlaying: vi.fn(), toStart: vi.fn(), toggleBasic: vi.fn() };
   controls = new PlayRecordControls();
   controls.initializeEventListeners(callbacks);
   vi.restoreAllMocks();
@@ -58,5 +58,18 @@ test("Cmd+0 / Ctrl+0 (reset page zoom) and a held-down 0 do not move the cursor"
   key("0", document, { metaKey: true });
   key("0", document, { ctrlKey: true });
   key("0", document, { repeat: true });
+  expect(callbacks.toStart).not.toHaveBeenCalled();
+});
+
+test("in Basic mode Space commits a typed value, then toggles the metronome and never records", () => {
+  document.body.classList.add("basic-mode");
+  const input = document.getElementById("audio-latency-compensator-val") as HTMLInputElement;
+  input.focus();
+  callbacks.toggleBasic.mockImplementation(() => expect(document.activeElement).not.toBe(input));
+  key(" ", input);
+  key(" ", document, { repeat: true });
+  key("0");
+  expect(callbacks.toggleBasic).toHaveBeenCalledTimes(1);
+  expect(callbacks.record).not.toHaveBeenCalled();
   expect(callbacks.toStart).not.toHaveBeenCalled();
 });

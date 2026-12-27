@@ -13,7 +13,7 @@ import StartRecordingBlock from "./start-recording-block";
 import StopBlock from "./stop-block";
 import StopRecordingBlock from "./stop-recording-block";
 import SubdivisionBlock from "./subdivision-block";
-import { Block, IBlock } from "./block";
+import { Block, IBlock, parseBlockOpts } from "./block";
 import { ClickState, Click } from "./clicks";
 import { sleep } from "../utils";
 
@@ -75,14 +75,7 @@ export default class BlockManager {
       const blockConfigs: [string, { [key: string]: string }][] = [];
       for (const [key, value] of QueryParams.getAll()) {
         if (!this.blockTypes.includes(key)) continue;
-        const opts: { [key: string]: string } = {};
-        for (let val of decodeURIComponent(value).split(' ')) {
-          const [k, v] = val.split(':');
-          if (v !== undefined) {
-            opts[k] = v;
-          }
-        }
-        blockConfigs.push([key, opts]);
+        blockConfigs.push([key, parseBlockOpts(value)]);
       }
       if (!blockConfigs.some(([key, _]) => key == "start")) {
         this.newBlock("start");

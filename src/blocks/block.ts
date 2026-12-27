@@ -14,6 +14,18 @@ export interface IBlock {
   queryString(): string;
 }
 
+// Reads a block's queryString() back from its URL value.
+export function parseBlockOpts(value: string): { [key: string]: string } {
+  const opts: { [key: string]: string } = {};
+  for (const val of decodeURIComponent(value).split(' ')) {
+    const [k, v] = val.split(':');
+    if (v !== undefined) {
+      opts[k] = v;
+    }
+  }
+  return opts;
+}
+
 export abstract class Block implements IBlock {
   readonly id: string;
   readonly removable: boolean = true;
