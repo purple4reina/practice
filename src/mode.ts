@@ -4,7 +4,8 @@ export type Mode = "basic" | "scientific";
 
 const TITLES: Record<Mode, string> = {
   basic: "Practice Metronome",
-  scientific: "Practice Recorder",
+  // The iOS app is sold under its own name.
+  scientific: import.meta.env.MODE === "ios" ? "Practice to Perfection" : "Practice Recorder",
 };
 
 export function isBasicMode(): boolean {

@@ -20,6 +20,18 @@ test("opens in Scientific by default", () => {
   expect(document.querySelector("h1")!.textContent).toBe("Practice Recorder");
 });
 
+test("the iOS build uses the App Store name", async () => {
+  vi.stubEnv("MODE", "ios");
+  vi.resetModules();
+  try {
+    (await import("./mode")).initModes(vi.fn());
+    expect(document.querySelector("h1")!.textContent).toBe("Practice to Perfection");
+    expect(document.title).toBe("Practice to Perfection");
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
 test("opens in Basic from the URL, without reporting a switch", () => {
   QueryParams.set("mode", "basic");
   const onChange = vi.fn();

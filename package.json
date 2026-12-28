@@ -5,12 +5,14 @@
     "dev": "vite",
     "test": "vitest",
     "build": "tsc && vite build --outDir docs",
-    "build:ios": "tsc && vite build --outDir docs --mode ios",
+    "build:ios": "tsc && vite build --outDir dist --mode ios",
     "preview": "vite preview"
   },
   "devDependencies": {
     "@capacitor/assets": "^3.0.5",
     "@types/audiobuffer-to-wav": "^1.0.4",
+    "bootstrap": "^5.3.7",
+    "bootstrap-icons": "^1.11.0",
     "jsdom": "^30.1.1",
     "typescript": "~5.8.3",
     "vite": "^7.1.2",
