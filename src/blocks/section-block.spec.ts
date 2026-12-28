@@ -45,6 +45,46 @@ describe("Section block", () => {
     expect(inputs().map(i => i.value)).toEqual(["Rehearsal 1", ""]);
   });
 
+  describe("colors", () => {
+    const envelopes = () => [...document.querySelectorAll<HTMLElement>("#blocks .block-section")];
+    const colors = () => envelopes().map(e => [e.style.borderColor, e.style.backgroundColor]);
+    const PURPLE_ON_WHITE = ["rgb(165, 93, 252)", "rgb(255, 255, 255)"];
+    const GREEN_ON_BLUE = ["rgb(2, 176, 37)", "rgb(207, 226, 255)"];
+    const pick = (kind: string, name: string) => {
+      envelopes()[0].querySelector<HTMLElement>(`input[name$="-${kind}"][value="${name}"]`)!.click();
+    };
+
+    test("are purple on white by default, and for a color that doesn't exist", () => {
+      load(TAKE).newBlock("section");
+      expect(colors()).toEqual([PURPLE_ON_WHITE]);
+      load([...TAKE, ["section", encodeURIComponent("text:A border:plaid background:toString")]]);
+      expect(colors()).toEqual([PURPLE_ON_WHITE]);
+    });
+
+    test("line up in the menu: each border has a background of the same name", () => {
+      load(TAKE).newBlock("section");
+      envelopes()[0].querySelector<HTMLElement>(".bi-gear")!.click();
+      const names = (kind: string) =>
+        [...envelopes()[0].querySelectorAll<HTMLInputElement>(`input[name$="-${kind}"]`)].map(i => i.value);
+      expect(names("border")).toEqual(names("background"));
+    });
+
+    test("come from the gear menu, stay in the URL, and are copied by a new Section", async () => {
+      const manager = load(TAKE);
+      manager.newBlock("section");
+      await urlRewritten();
+      envelopes()[0].querySelector<HTMLElement>(".bi-gear")!.click();
+      pick("border", "green");
+      pick("background", "blue");
+      expect(envelopes()[0].querySelector<HTMLElement>(".block-modal")!.hidden).toBe(false);
+      expect(colors()).toEqual([GREEN_ON_BLUE]);
+
+      const saved = [...QueryParams.getAll()];
+      load(saved).newBlock("section");
+      expect(colors()).toEqual([GREEN_ON_BLUE, GREEN_ON_BLUE]);
+    });
+  });
+
   test("changes nothing about the clicks, wherever it is", () => {
     const plain = load(TAKE);
     const record = plain.recordClicks();

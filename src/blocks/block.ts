@@ -243,7 +243,7 @@ export abstract class Block implements IBlock {
         });
       });
       envelope.addEventListener("mouseleave", () => {
-        [...overables].forEach(e => (e as HTMLElement).style.color = "white");
+        [...overables].forEach(e => (e as HTMLElement).style.color = "transparent");
       });
     }
 

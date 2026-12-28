@@ -63,7 +63,7 @@ div {
 }
 
 .block-control {
-  color: white;
+  color: transparent;
 }
 
 .info-icon {
@@ -318,16 +318,48 @@ body.video-expanded:not(.basic-mode) {
   top: 0;
   right: 0;
   z-index: 999;
-  width: 260px;
+  width: max-content;
+  min-width: 260px;
   background-color: white;
   text-align: left;
-  padding: 10px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+/* A menu is also a .block-element, whose padding and select margin don't suit it. */
+.block-element.block-modal {
+  padding: 10px;
+
+  select {
+    margin: 0;
+  }
 }
 
 .block-modal-title {
   font-weight: bold;
   margin-bottom: 8px;
+}
+
+.swatches {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 8px;
+
+  span {
+    width: 90px;
+  }
+  .swatch {
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border: 1px solid lightgrey;
+    border-radius: 50%;
+    cursor: pointer;
+  }
+  .swatch:checked {
+    outline: 2px solid #6c757d;
+    outline-offset: 1px;
+  }
 }
 
 .block-element {
@@ -353,8 +385,7 @@ body.video-expanded:not(.basic-mode) {
     border-width: 1.5px;
   }
   &.block-section {
-    border-color: #a55dfc;  /* purple */
-    border-width: 2px;
+    border-width: 2px;  /* its colors are set in section-block.ts */
     .col-2:empty { display: none; }  /* the name takes the whole row */
   }
 
@@ -614,12 +645,12 @@ body.video-expanded:not(.basic-mode) {
 
 /* + icons that add a block above or below this one. They sit just outside the
    block list, centered on the 10px gap between blocks, so they take no space. */
-#blocks .block-element {
+#blocks > .block-element {
   position: relative;
 }
 /* A ring around the block counts as hovering it: the margins beside it and half of
    each gap. The middle is cut out so it doesn't cover the block's own controls. */
-#blocks .block-element::before {
+#blocks > .block-element::before {
   content: "";
   position: absolute;
   inset: -6px -26px;
