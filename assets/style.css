@@ -606,3 +606,68 @@ body.video-expanded:not(.basic-mode) {
     padding: 0;
   }
 }
+
+/* + icons that add a block above or below this one. They sit just outside the
+   block list, centered on the 10px gap between blocks, so they take no space. */
+#blocks .block-element {
+  position: relative;
+}
+/* A ring around the block counts as hovering it: the margins beside it and half of
+   each gap. The middle is cut out so it doesn't cover the block's own controls. */
+#blocks .block-element::before {
+  content: "";
+  position: absolute;
+  inset: -6px -26px;
+  clip-path: polygon(evenodd,
+    0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+    26px 6px, calc(100% - 26px) 6px, calc(100% - 26px) calc(100% - 6px), 26px calc(100% - 6px), 26px 6px);
+}
+#blocks .insert-point {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+}
+#blocks .insert-above { top: -18px; }
+#blocks .insert-below { bottom: -18px; }
+#blocks .insert-left { right: 100%; }
+#blocks .insert-right { left: 100%; }
+#blocks .insert-icon {
+  position: relative;
+  z-index: 1;
+  width: 24px;
+  height: 24px;
+  line-height: 24px;
+  padding: 0;
+  text-align: center;
+  color: var(--bs-primary);
+  cursor: pointer;
+  visibility: hidden;
+}
+#blocks .block-element:hover .insert-icon,
+#blocks .insert-icon.show {
+  visibility: visible;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  /* Always shown. Neighbors share a gap, so only the first block shows its upper icons. */
+  #blocks .block-element .insert-icon {
+    visibility: visible;
+    opacity: 0.6;
+  }
+  #blocks .block-element:not(:first-child) .insert-above {
+    display: none;
+  }
+  #blocks .insert-icon:active,
+  #blocks .insert-icon.show {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 767px) {
+  /* The margin beside the blocks is too thin for the icons, so they reach into the gap. */
+  #blocks .insert-left { right: calc(100% - 8px); }
+  #blocks .insert-right { left: calc(100% - 8px); }
+  #blocks .insert-icon { font-size: 11px; }
+}

@@ -112,13 +112,13 @@ export default class BlockManager {
     this.initialized = true;
   }
 
-  newBlock(type: string, opts={}) {
+  newBlock(type: string, opts={}, index=this.blocks.length) {
     // Start, Start Recording, Stop Recording and Stop appear once; the first wins.
     if (ONE_EACH.includes(type) && this.blocks.some(b => (<typeof Block> b.constructor).type == type)) {
       return;
     }
-    // get most recent opts then overwrite with given opts
-    opts = { ...this.getLastBlockOpts(type), ...opts };
+    // copy a block of the same type then overwrite with given opts
+    opts = { ...this.getOptsToCopy(type, index), ...opts, index };
     let block: IBlock;
     switch (type) {
       case AccelerandoBlock.type:
@@ -176,21 +176,40 @@ export default class BlockManager {
     if (block instanceof CustomClicksBlock) {
       block.onToggleAddMode = b => this.onAddClicksToggle?.(b);
     }
-    this.blocks.push(block);
+    this.blocks.splice(index, 0, block);
+    this.addInsertPoints(block);
   }
 
-  private getLastBlockOpts(type: string): any {
-    // copy opts from most recent block of same type, if it exists
-    const opts: any = this.blocks.reduceRight((opts, block) => {
-      if (opts) return opts;
-      const btype = (<typeof Block> block.constructor).type;
-      if (type == btype) return block.getOpts();
-    }, null) || {};
+  // The + icons outside the block's four corners. Each opens a copy of the Add
+  // Block menu. They are part of the block, so they follow it when it moves.
+  private addInsertPoints(block: IBlock) {
+    const envelope = document.getElementById(block.id) as HTMLElement;
+    for (const where of ["above", "below"]) {
+      for (const side of ["left", "right"]) {
+        const point = document.createElement("div");
+        point.classList.add("insert-point", `insert-${where}`, `insert-${side}`);
+        point.innerHTML = `
+          <i class="bi bi-plus-lg bi-tiny insert-icon" role="button" aria-label="Add block ${where}"
+             data-bs-toggle="dropdown" aria-expanded="false"></i>
+          <ul class="dropdown-menu">${this.addButton.innerHTML}</ul>
+        `;
+        point.querySelector("ul")!.addEventListener("click", (e: Event) => {
+          const { value } = e.target as HTMLButtonElement;
+          const index = this.blocks.indexOf(block);
+          this.newBlock(value, {}, where == "above" ? index : index + 1);
+        });
+        envelope.appendChild(point);
+      }
+    }
+  }
 
-    // determine index position for new block
-    opts.index = this.blocks.length;
-
-    return opts;
+  // The settings a new block at `index` starts with: those of the nearest block
+  // of its type above, else of the last one in the list, else none (the defaults).
+  private getOptsToCopy(type: string, index: number): any {
+    const isType = (b: IBlock) => (<typeof Block> b.constructor).type == type;
+    const block = this.blocks.slice(0, index).reverse().find(isType)
+      ?? [...this.blocks].reverse().find(isType);
+    return block?.getOpts() ?? {};
   }
 
   removeBlock(block: IBlock) {
