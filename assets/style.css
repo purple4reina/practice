@@ -352,6 +352,11 @@ body.video-expanded:not(.basic-mode) {
     border-color: #f5b8b8;  /* light red */
     border-width: 1.5px;
   }
+  &.block-section {
+    border-color: #a55dfc;  /* purple */
+    border-width: 1.5px;
+    .col-2:empty { display: none; }  /* the name takes the whole row */
+  }
 
   input {
     text-align: center;

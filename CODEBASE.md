@@ -116,6 +116,7 @@ Available blocks (in `src/blocks/`):
 | `DurationBlock` | Record for a set duration |
 | `AccelerandoBlock` | Gradually increase tempo |
 | `PauseBlock` | Insert silence |
+| `SectionBlock` | Name a part of the sequence; no clicks |
 | `StartRecordingBlock` | Begin recording at a specific point |
 | `StopRecordingBlock` | End recording at a specific point |
 | `MidiBlock` | Play MIDI note sequences alongside recording |

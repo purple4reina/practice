@@ -8,6 +8,7 @@ import MidiBlock from "./midi-block";
 import PatternBlock from "./pattern-block";
 import PauseBlock from "./pause-block";
 import QueryParams from "../query-params";
+import SectionBlock from "./section-block";
 import StartBlock from "./start-block";
 import StartRecordingBlock from "./start-recording-block";
 import StopBlock from "./stop-block";
@@ -47,6 +48,7 @@ export default class BlockManager {
     MidiBlock.type,
     PatternBlock.type,
     PauseBlock.type,
+    SectionBlock.type,
     StartBlock.type,
     StartRecordingBlock.type,
     StopBlock.type,
@@ -147,6 +149,9 @@ export default class BlockManager {
         break;
       case PauseBlock.type:
         block = new PauseBlock(this.blockDiv, opts);
+        break;
+      case SectionBlock.type:
+        block = new SectionBlock(this.blockDiv, opts);
         break;
       case StartBlock.type:
         block = new StartBlock(this.blockDiv, opts);
