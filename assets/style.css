@@ -354,7 +354,7 @@ body.video-expanded:not(.basic-mode) {
   }
   &.block-section {
     border-color: #a55dfc;  /* purple */
-    border-width: 1.5px;
+    border-width: 2px;
     .col-2:empty { display: none; }  /* the name takes the whole row */
   }
 
