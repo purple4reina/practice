@@ -149,14 +149,14 @@ describe("inserting with a +", () => {
     expect(urlOrder()).toEqual(expected);
   });
 
-  test("copies the nearest block of its type above, else the last one, else the defaults", () => {
+  test("copies the nearest block of its type above, else the nearest below, else the defaults", () => {
     load([START, metronomeParam(70), RECORD, metronomeParam(90), STOP, metronomeParam(110), DONE]);
     insert(blockEls()[2], "below", "metronome");
     expect(bpm(blockEls()[3])).toBe("70");
     insert(blockEls()[0], "above", "metronome");
-    expect(bpm(blockEls()[0])).toBe("110");
-    insert(blockEls()[0], "below", "beats");
-    expect(order()[1]).toBe("beats");
+    expect(bpm(blockEls()[0])).toBe("70");
+    insert(blockEls()[0], "above", "pause");
+    expect(bpm(blockEls()[0])).toBe("0");
   });
 
   test("offers the same blocks as Add Block", () => {

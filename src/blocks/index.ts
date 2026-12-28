@@ -204,11 +204,11 @@ export default class BlockManager {
   }
 
   // The settings a new block at `index` starts with: those of the nearest block
-  // of its type above, else of the last one in the list, else none (the defaults).
+  // of its type above, else of the nearest one below, else none (the defaults).
   private getOptsToCopy(type: string, index: number): any {
     const isType = (b: IBlock) => (<typeof Block> b.constructor).type == type;
     const block = this.blocks.slice(0, index).reverse().find(isType)
-      ?? [...this.blocks].reverse().find(isType);
+      ?? this.blocks.slice(index).find(isType);
     return block?.getOpts() ?? {};
   }
 
