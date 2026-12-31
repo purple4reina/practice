@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import BasicTuner from "./basic-tuner";
+import BasicTuner, { tint } from "./basic-tuner";
 import QueryParams from "./query-params";
 import TunerDial from "./tuner-dial";
 import { frequencyToIntonationPoint } from "./visualizer/pitch-track";
@@ -56,11 +56,25 @@ test("Show opens the tuner and hears a note; turning it off releases the microph
   expect(QueryParams.get("basic-tuner-enabled")).toBe("true");
   await vi.advanceTimersByTimeAsync(500);
   expect(note()).toBe("A4");
+  expect(panel().style.backgroundColor).toContain("255, 200, 0");
   expect(parseFloat(needle().style.transform.slice("rotate(".length))).toBeCloseTo(45, 0);
   toggle();
   expect(panel().hidden).toBe(true);
   expect(stopTrack).toHaveBeenCalledTimes(1);
   expect(note()).toBe("");
+  expect(panel().style.backgroundColor).toBe("");
+});
+
+test("the tint tells flat and sharp apart, is absent in tune, and grows with the error", () => {
+  const at = (cents: number) => tint(frequencyToIntonationPoint(440 * 2 ** (cents / 1200)));
+  const [blue, yellow] = ["rgba(40, 120, 255,", "rgba(255, 200, 0,"];
+  const alpha = (color: string) => parseFloat(color.split(",")[3]);
+  for (const cents of [-4, 0, 4]) expect(at(cents)).toBe("");
+  expect(at(-8)).toContain(blue);
+  expect(at(8)).toContain(yellow);
+  expect(alpha(at(-25))).toBeGreaterThan(alpha(at(-8)));
+  expect(alpha(at(25))).toBeGreaterThan(alpha(at(8)));
+  expect(tint(null)).toBe("");
 });
 
 test("opens from the URL", () => {
@@ -115,7 +129,10 @@ test("the dial points up in tune, left when flat, and fades when quiet", () => {
   const dial = new TunerDial(document.getElementById("basic-tuner-view")!);
   dial.show(frequencyToIntonationPoint(440));
   expect(parseFloat(needle().style.transform.slice("rotate(".length))).toBeCloseTo(0);
+  const inTune = () => document.querySelector(".tuner-note")!.classList.contains("tuner-in-tune");
+  expect(inTune()).toBe(true);
   dial.show(frequencyToIntonationPoint(440 * 2 ** (-40 / 1200)));
+  expect(inTune()).toBe(false);
   expect(parseFloat(needle().style.transform.slice("rotate(".length))).toBeCloseTo(-72);
   dial.show(null);
   expect(needle().classList.contains("tuner-idle")).toBe(true);

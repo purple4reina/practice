@@ -1,5 +1,5 @@
 import QueryParams from "./query-params";
-import TunerDial from "./tuner-dial";
+import TunerDial, { IN_TUNE_CENTS } from "./tuner-dial";
 import { boolSwitchControls } from "./controls";
 import { isBasicMode } from "./mode";
 import { LIVE_WINDOW_SIZE, livePitchTracker } from "./live-pitch";
@@ -7,6 +7,19 @@ import { IntonationPoint } from "./visualizer/pitch-track";
 
 const POLL_MS = 25;
 const BOTTOM_GAP_PX = 20;
+
+const FULL_TINT_CENTS = 30;  // the tint is strongest from here on
+
+// The card's tint, to be seen from the corner of the eye: blue flat, yellow sharp,
+// stronger the further off, and none in tune. Blue and yellow stay visible away
+// from the center of gaze, where red and green fade.
+export function tint(point: IntonationPoint | null): string {
+  const off = Math.abs(point?.cents ?? 0);
+  if (!point || off <= IN_TUNE_CENTS) return "";
+  const strength = Math.min(1, (off - IN_TUNE_CENTS) / (FULL_TINT_CENTS - IN_TUNE_CENTS));
+  const alpha = (0.45 + 0.35 * strength).toFixed(2);
+  return point.cents < 0 ? `rgba(40, 120, 255, ${alpha})` : `rgba(255, 200, 0, ${alpha})`;
+}
 
 interface TunerView {
   show(point: IntonationPoint | null): void;
@@ -60,6 +73,11 @@ export default class BasicTuner {
     this.view = new TYPES[this.typeSelect.value](this.viewParent);
   }
 
+  private show(point: IntonationPoint | null): void {
+    this.view.show(point);
+    this.panel.style.backgroundColor = tint(point);
+  }
+
   // The tuner may be as tall as the window has room for below its top edge.
   private fitHeight(): void {
     if (this.panel.hidden) return;
@@ -91,14 +109,14 @@ export default class BasicTuner {
       const track = livePitchTracker(this.audioContext.sampleRate);
       const timer = setInterval(() => {
         analyser.getFloatTimeDomainData(samples);
-        this.view.show(track(newest));
+        this.show(track(newest));
       }, POLL_MS);
 
       cleanup = () => {
         clearInterval(timer);
         source.disconnect();
         release();
-        this.view.show(null);
+        this.show(null);
       };
     };
 

@@ -29,6 +29,7 @@ body:not(.basic-mode) .basic-only {
   padding: 10px;
   border: 1px solid lightgrey;
   border-radius: 6px;
+  transition: background-color 0.1s linear;
 }
 
 .tuner-dial {
@@ -46,17 +47,17 @@ body:not(.basic-mode) .basic-only {
   }
   .tuner-arc {
     fill: none;
-    stroke: lightgrey;
+    stroke: rgba(33, 37, 41, 0.2);  /* see-through, to show on the card's tint */
   }
   .tuner-tick {
-    stroke: #adb5bd;
+    stroke: rgba(33, 37, 41, 0.4);
   }
   .tuner-tick-center {
     stroke: #02b025;  /* green */
     stroke-width: 2px;
   }
   .tuner-label {
-    fill: #6c757d;
+    fill: rgba(33, 37, 41, 0.7);
     font-size: 6.5px;
   }
   .tuner-needle {
@@ -73,6 +74,9 @@ body:not(.basic-mode) .basic-only {
     fill: #212529;
     font-size: 24px;
     font-weight: 500;
+  }
+  .tuner-in-tune {
+    fill: #02b025;  /* green */
   }
 }
 

@@ -1,5 +1,7 @@
 import { IntonationPoint } from "./visualizer/pitch-track";
 
+export const IN_TUNE_CENTS = 5;
+
 const MAX_CENTS = 50;  // at either end of the dial
 const DEGREES_PER_CENT = 90 / MAX_CENTS;
 
@@ -46,6 +48,7 @@ export default class TunerDial {
   show(point: IntonationPoint | null): void {
     this.needle.classList.toggle("tuner-idle", point === null);
     this.note.textContent = point?.name ?? "";
+    this.note.classList.toggle("tuner-in-tune", point !== null && Math.abs(point.cents) <= IN_TUNE_CENTS);
     if (point) this.needle.style.transform = `rotate(${point.cents * DEGREES_PER_CENT}deg)`;
   }
 }
