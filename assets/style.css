@@ -21,36 +21,48 @@ body:not(.basic-mode) .basic-only {
 #basic-layout.with-tuner {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px;
+}
+
+/* The same card as a .block-element, lined up with the blocks. */
+#basic-tuner {
+  margin: 12px 14px 12px 0px;
+  padding: 10px;
+  border: 1px solid lightgrey;
+  border-radius: 6px;
 }
 
 .tuner-dial {
   display: block;
   width: 100%;
-  max-height: var(--tuner-max-height);
+  max-height: calc(var(--tuner-max-height) - 30px);  /* less the card's edges */
 
   text {
     text-anchor: middle;
     dominant-baseline: central;
   }
+  /* Lines keep the width of the page's other outlines at any size. */
+  path, line {
+    vector-effect: non-scaling-stroke;
+  }
   .tuner-arc {
-    fill: #f8f9fa;
-    stroke: #dee2e6;
+    fill: none;
+    stroke: lightgrey;
   }
   .tuner-tick {
-    stroke: #6c757d;
-    stroke-width: 0.8;
+    stroke: #adb5bd;
   }
   .tuner-tick-center {
-    stroke-width: 2;
+    stroke: #02b025;  /* green */
+    stroke-width: 2px;
   }
   .tuner-label {
     fill: #6c757d;
-    font-size: 7px;
+    font-size: 6.5px;
   }
   .tuner-needle {
     stroke: red;
-    stroke-width: 2;
+    stroke-width: 2px;
+    vector-effect: none;  /* thicker on a bigger dial, so it's easy to see */
     stroke-linecap: round;
     transition: transform 0.025s linear, opacity 0.3s;
   }
@@ -58,8 +70,9 @@ body:not(.basic-mode) .basic-only {
     opacity: 0.2;
   }
   .tuner-note {
-    font-size: 28px;
-    font-weight: bold;
+    fill: #212529;
+    font-size: 24px;
+    font-weight: 500;
   }
 }
 
@@ -761,6 +774,7 @@ body.video-expanded:not(.basic-mode) {
   }
   #basic-tuner {
     order: -1;
+    margin: 12px 14px 0px 14px;
   }
 }
 

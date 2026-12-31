@@ -32,7 +32,7 @@ export default class TunerDial {
   constructor(parent: HTMLElement) {
     parent.innerHTML = `
       <svg class="tuner-dial" viewBox="-122 -116 244 124" role="img" aria-label="Tuner">
-        <path class="tuner-arc" d="M ${-RADIUS} 0 A ${RADIUS} ${RADIUS} 0 0 1 ${RADIUS} 0 Z" />
+        <path class="tuner-arc" d="M ${-RADIUS} 0 A ${RADIUS} ${RADIUS} 0 0 1 ${RADIUS} 0" />
         ${ticks()}
         <line class="tuner-needle" y1="${-NEEDLE_START}" y2="${-NEEDLE_END}" />
         <text class="tuner-note" y="-14"></text>
