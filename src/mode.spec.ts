@@ -59,8 +59,9 @@ test("Basic's menu has only its own items, with the mode first", () => {
   const visible = (el: Element) => !el.closest(".scientific-only");
   const menu = document.getElementById("offcanvasRight")!;
   expect([...menu.querySelectorAll("h6")].filter(visible).map(e => e.textContent))
-    .toEqual(["General", "Metronome", "Tools"]);
+    .toEqual(["General", "Metronome", "Tuner", "Tools"]);
   expect([...menu.querySelectorAll(".offcanvas-body :is(input, select, button, a)")].filter(visible).map(e => e.id))
     .toEqual(["mode", "rec-click-flash", "rec-silencing-minus", "rec-silencing", "rec-silencing-plus",
+      "basic-tuner-enabled", "basic-tuner-type",
       "tapper", "drone", "drone-pitch", "drone-octave"]);
 });

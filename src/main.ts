@@ -1,4 +1,5 @@
 import BasicMetronome from "./basic-metronome";
+import BasicTuner from "./basic-tuner";
 import BlockManager from "./blocks";
 import Drone from "./drone";
 import CustomClicksBlock from "./blocks/custom-clicks-block";
@@ -74,6 +75,7 @@ class WebAudioRecorderController {
     this.audioContext,
     new EndlessMetronome(this.audioContext, this.recordingMetronome.flash, this.recordingMetronome.clickSilencing),
   );
+  private basicTuner: BasicTuner;
   private visualizer = new Visualizer(this.audioContext);
   private audioLatencyCompensator = new LatencyCompensator("audio-latency-compensator", "latency-compensation", 145);
   private videoLatencyCompensator = new LatencyCompensator("video-latency-compensator", "video-latency-compensation", 0);
@@ -166,6 +168,7 @@ class WebAudioRecorderController {
     };
 
     initModes(mode => this.onModeChange(mode));
+    this.basicTuner = new BasicTuner(this.audioContext, () => this.recorder.getMediaStream());
     if (!isBasicMode()) this.setupCapture();
 
     const unlockAudio = () => {
@@ -178,7 +181,7 @@ class WebAudioRecorderController {
   }
 
   // Asks for the microphone, and the camera if video is on. Basic mode never
-  // records, so this waits until Scientific mode is first shown.
+  // records (its tuner opens its own microphone), so this waits until Scientific mode is first shown.
   private setupCapture(): void {
     if (this.capturing) return;
     this.capturing = true;
@@ -190,6 +193,7 @@ class WebAudioRecorderController {
 
   // Stops whatever the mode being left was doing.
   private onModeChange(mode: Mode): void {
+    this.basicTuner.update();
     if (mode === "scientific") {
       this.basicMetronome.stop();
       this.setupCapture();

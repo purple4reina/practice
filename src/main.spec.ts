@@ -68,7 +68,7 @@ function choose(mode: string) {
 
 const click = (id: string) => document.getElementById(id)!.dispatchEvent(new Event("click"));
 
-test("Basic never asks for the microphone or camera; Scientific asks once", async () => {
+test("Basic, with its tuner off, never asks for the microphone or camera; Scientific asks once", async () => {
   await load("mode=basic&video-enabled=true");
   click("basic-play");
   await vi.advanceTimersByTimeAsync(1000);

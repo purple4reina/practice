@@ -1,0 +1,122 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import BasicTuner from "./basic-tuner";
+import QueryParams from "./query-params";
+import TunerDial from "./tuner-dial";
+import { frequencyToIntonationPoint } from "./visualizer/pitch-track";
+import { resetDom } from "./test-support/dom";
+
+const HZ = 440 * 2 ** (25 / 1200);  // 25 cents sharp
+
+let getUserMedia: any, stopTrack: any, stream: any, shared: any;
+
+const context = {
+  sampleRate: 44100,
+  createMediaStreamSource: () => ({ connect: () => {}, disconnect: () => {} }),
+  createAnalyser: () => ({
+    getFloatTimeDomainData: (out: Float32Array) => {
+      for (let i = 0; i < out.length; i++) out[i] = 0.3 * Math.sin(2 * Math.PI * HZ * i / 44100);
+    },
+  }),
+} as unknown as AudioContext;
+
+beforeEach(() => {
+  resetDom();
+  QueryParams.replace(new URLSearchParams());
+  document.body.classList.add("basic-mode");
+  vi.useFakeTimers();
+  stopTrack = vi.fn();
+  stream = { getTracks: () => [{ stop: stopTrack }] };
+  shared = null;
+  getUserMedia = vi.fn(async () => stream);
+  vi.stubGlobal("navigator", { mediaDevices: { getUserMedia } });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const create = () => new BasicTuner(context, () => shared);
+const toggle = () => document.getElementById("basic-tuner-enabled")!.click();
+const panel = () => document.getElementById("basic-tuner")!;
+const note = () => document.querySelector(".tuner-note")!.textContent;
+const needle = () => document.querySelector<SVGElement>(".tuner-needle")!;
+
+test("off by default, without asking for the microphone", () => {
+  create();
+  expect(panel().hidden).toBe(true);
+  expect(getUserMedia).not.toHaveBeenCalled();
+});
+
+test("Show opens the tuner and hears a note; turning it off releases the microphone", async () => {
+  create();
+  toggle();
+  expect(panel().hidden).toBe(false);
+  expect(QueryParams.get("basic-tuner-enabled")).toBe("true");
+  await vi.advanceTimersByTimeAsync(500);
+  expect(note()).toBe("A4");
+  expect(parseFloat(needle().style.transform.slice("rotate(".length))).toBeCloseTo(45, 0);
+  toggle();
+  expect(panel().hidden).toBe(true);
+  expect(stopTrack).toHaveBeenCalledTimes(1);
+  expect(note()).toBe("");
+});
+
+test("opens from the URL", () => {
+  QueryParams.set("basic-tuner-enabled", "true");
+  create();
+  expect(panel().hidden).toBe(false);
+  expect(getUserMedia).toHaveBeenCalledTimes(1);
+});
+
+test("stops in Scientific and comes back in Basic", async () => {
+  const tuner = create();
+  toggle();
+  await vi.advanceTimersByTimeAsync(0);
+  document.body.classList.remove("basic-mode");
+  tuner.update();
+  expect(stopTrack).toHaveBeenCalledTimes(1);
+  document.body.classList.add("basic-mode");
+  tuner.update();
+  expect(getUserMedia).toHaveBeenCalledTimes(2);
+});
+
+test("turned off before the microphone opens, it still releases it", async () => {
+  create();
+  toggle();
+  toggle();
+  await vi.advanceTimersByTimeAsync(500);
+  expect(stopTrack).toHaveBeenCalledTimes(1);
+  expect(note()).toBe("");
+});
+
+test("borrows the recorder's microphone and leaves it running", async () => {
+  shared = stream;
+  create();
+  toggle();
+  await vi.advanceTimersByTimeAsync(500);
+  expect(note()).toBe("A4");
+  toggle();
+  expect(getUserMedia).not.toHaveBeenCalled();
+  expect(stopTrack).not.toHaveBeenCalled();
+});
+
+test("says so when the microphone is refused", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  getUserMedia.mockRejectedValue(new Error("denied"));
+  create();
+  toggle();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(document.getElementById("basic-tuner-error")!.hidden).toBe(false);
+});
+
+test("the dial points up in tune, left when flat, and fades when quiet", () => {
+  const dial = new TunerDial(document.getElementById("basic-tuner-view")!);
+  dial.show(frequencyToIntonationPoint(440));
+  expect(parseFloat(needle().style.transform.slice("rotate(".length))).toBeCloseTo(0);
+  dial.show(frequencyToIntonationPoint(440 * 2 ** (-40 / 1200)));
+  expect(parseFloat(needle().style.transform.slice("rotate(".length))).toBeCloseTo(-72);
+  dial.show(null);
+  expect(needle().classList.contains("tuner-idle")).toBe(true);
+});

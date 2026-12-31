@@ -12,7 +12,8 @@ Practice Recorder is a musician's practice tool that runs in the browser. The co
 
 ## Basic and Scientific Modes
 
-- **Basic** — just a metronome: set the tempo, beat pattern and subdivision, press play, and it clicks until you stop it. Nothing is recorded and no microphone is needed
+- **Basic** — just a metronome: set the tempo, beat pattern and subdivision, press play, and it clicks until you stop it. Nothing is recorded, and no microphone is needed unless you show the tuner
+  - **Tuner** — turn on Show in the menu for a live dial beside the metronome: the concert-pitch note you're playing, and how many cents flat (left) or sharp (right) it is
 - **Scientific** — the full practice tool described below
 - Switch between them at the top of the menu; each keeps its own tempo, pattern and subdivision
 

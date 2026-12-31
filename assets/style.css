@@ -17,6 +17,52 @@ body:not(.basic-mode) .basic-only {
   display: none !important;
 }
 
+/* The tuner takes the right half of the blocks' space (see src/basic-tuner.ts) */
+#basic-layout.with-tuner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.tuner-dial {
+  display: block;
+  width: 100%;
+  max-height: var(--tuner-max-height);
+
+  text {
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+  .tuner-arc {
+    fill: #f8f9fa;
+    stroke: #dee2e6;
+  }
+  .tuner-tick {
+    stroke: #6c757d;
+    stroke-width: 0.8;
+  }
+  .tuner-tick-center {
+    stroke-width: 2;
+  }
+  .tuner-label {
+    fill: #6c757d;
+    font-size: 7px;
+  }
+  .tuner-needle {
+    stroke: red;
+    stroke-width: 2;
+    stroke-linecap: round;
+    transition: transform 0.025s linear, opacity 0.3s;
+  }
+  .tuner-idle {
+    opacity: 0.2;
+  }
+  .tuner-note {
+    font-size: 28px;
+    font-weight: bold;
+  }
+}
+
 div#main {
   background-color: white;
   border-radius: 13px;
@@ -706,4 +752,43 @@ body.video-expanded:not(.basic-mode) {
   #blocks .insert-left { right: calc(100% - 8px); }
   #blocks .insert-right { left: calc(100% - 8px); }
   #blocks .insert-icon { font-size: 11px; }
+}
+
+@media (max-width: 991px) {
+  /* Half the width is too narrow for the blocks, so the tuner goes above the blocks. */
+  #basic-layout.with-tuner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #basic-tuner {
+    order: -1;
+  }
+}
+
+/* With the tuner, a block's controls get the space its empty columns had. */
+@media (min-width: 768px) {
+  #basic-layout.with-tuner .block-element {
+    .left-controls,
+    .right-controls,
+    .row > .col-2:empty,
+    .row > .col:empty {
+      display: none;
+    }
+    .block-title {
+      flex: 0 0 24%;
+      width: 24%;
+      margin-right: 0;
+    }
+    .block-title ~ div {
+      flex: 1 1 0;
+      width: auto;
+    }
+    .input-group {
+      flex-wrap: nowrap;
+      max-width: 200px;
+      margin: 2px auto;
+    }
+    .pattern-div {
+      max-width: none;
+    }
+  }
 }

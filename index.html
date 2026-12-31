@@ -29,7 +29,13 @@
             <i id="basic-playing" class="bi bi-play-circle blinking" style="display:none"></i>
           </div>
         </div>
-        <div class="container" id="basic-blocks"></div>
+        <div id="basic-layout">
+          <div class="container" id="basic-blocks"></div>
+          <div id="basic-tuner" hidden>
+            <div id="basic-tuner-view"></div>
+            <div class="text-danger" id="basic-tuner-error" hidden>The tuner can't use the microphone. Allow it, then turn Show off and on.</div>
+          </div>
+        </div>
       </div>
       <div class="scientific-only">
       <div class="row">
@@ -199,6 +205,30 @@
               <button class="btn" id="rec-silencing-minus" type="button" tabindex="-1">-</button>
               <input type="range" class="form-range form-control" id="rec-silencing" min="0" max="100" value="0" step="1">
               <button class="btn" id="rec-silencing-plus" type="button" tabindex="-1">+</button>
+            </div>
+          </div>
+        </div>
+        <hr class="basic-only"></hr>
+        <h6 class="basic-only">Tuner</h6>
+        <div class="offcanvas-section basic-only">
+          <!-- show tuner -->
+          <div class="row">
+            <div class="col-8">
+              Show:
+            </div>
+            <div class="col input-group form-check form-switch">
+              <input class="form-check-input" id="basic-tuner-enabled" type="checkbox" role="switch">
+            </div>
+          </div>
+          <!-- tuner type -->
+          <div class="row">
+            <div class="col-6">
+              Type:
+            </div>
+            <div class="col">
+              <select class="form-select border-secondary" id="basic-tuner-type">
+                <option value="dial" selected>Dial</option>
+              </select>
             </div>
           </div>
         </div>
