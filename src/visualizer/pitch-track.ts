@@ -64,13 +64,32 @@ export const LOW_YIN_PARAMS = { threshold: 0.2, probabilityThreshold: 0.05 };
 
 export type PitchDetector = (buffer: Float32Array) => number | null;
 
+// pitchfinder's YIN starts a running sum at 1 instead of 0, so quiet or low notes
+// read as ~19kHz. Raised to this level, the 1 is negligible.
+const YIN_RMS = 1000;
+
+function rms(samples: Float32Array): number {
+  let sum = 0;
+  for (const s of samples) sum += s * s;
+  return Math.sqrt(sum / samples.length);
+}
+
+// Reads any level alike, down to PITCH_MIN_RMS; quieter than that is no pitch.
+function levelled(detect: PitchDetector): PitchDetector {
+  return buffer => {
+    const level = rms(buffer);
+    if (level < PITCH_MIN_RMS) return null;
+    return detect(buffer.map(s => s * YIN_RMS / level));
+  };
+}
+
 export function createPitchDetectors(sampleRate: number): {
   detectPitch: PitchDetector;
   detectPitchLow: PitchDetector;
 } {
   return {
-    detectPitch: pitchfinder.YIN({ sampleRate, ...PRIMARY_YIN_PARAMS }),
-    detectPitchLow: pitchfinder.YIN({ sampleRate, ...LOW_YIN_PARAMS }),
+    detectPitch: levelled(pitchfinder.YIN({ sampleRate, ...PRIMARY_YIN_PARAMS })),
+    detectPitchLow: levelled(pitchfinder.YIN({ sampleRate, ...LOW_YIN_PARAMS })),
   };
 }
 
@@ -231,10 +250,7 @@ function frameRms(slice: Float32Array): number {
 }
 
 // A primary-pass reading is a "gap" that the adaptive pass should try to fill
-// when it is null, or when it falls outside the plausible instrument band. The
-// latter matters because the fast 2048-sample YIN does not return null on a
-// strong sub-86Hz tone - it locks onto a tiny lag and reports garbage in the
-// 15-20kHz range - so those positions need refining just as much as true nulls.
+// when it is null, or when it falls outside the plausible instrument band.
 function isGap(f: number | null): boolean {
   return f === null || f < MIN_FREQUENCY || f > MAX_FREQUENCY;
 }

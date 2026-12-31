@@ -2,7 +2,6 @@ import {
   IntonationPoint,
   LOW_ACCEPT_MAX_HZ,
   LOW_ACCEPT_MIN_HZ,
-  PITCH_MIN_RMS,
   createPitchDetectors,
   frequencyToIntonationPoint,
 } from "./visualizer/pitch-track";
@@ -22,19 +21,9 @@ export const LIVE_WINDOW_SIZE = YIN_WINDOW_SIZE * LOW_DECIMATION;
 // check anything that could be the 3rd harmonic of a low note.
 const LOW_CHECK_MAX_HZ = 3 * LOW_ACCEPT_MAX_HZ;
 
-// pitchfinder's YIN starts a running sum at 1 instead of 0, so quiet or low notes
-// read as ~19kHz. At this level the 1 is negligible.
-const YIN_RMS = 1000;
-
 // How many readings without a pitch the last note stays up for, so that a brief
 // dropout doesn't make it flicker. New pitches are never delayed.
 const HOLD_READINGS = 3;
-
-function rms(samples: Float32Array): number {
-  let sum = 0;
-  for (const s of samples) sum += s * s;
-  return Math.sqrt(sum / samples.length);
-}
 
 function decimate(samples: Float32Array): Float32Array {
   return Float32Array.from({ length: YIN_WINDOW_SIZE }, (_, i) => {
@@ -53,12 +42,9 @@ export function livePitchTracker(sampleRate: number): (samples: Float32Array) =>
   let missed = 0;
 
   const detect = (samples: Float32Array): number | null => {
-    const level = rms(samples);
-    if (level < PITCH_MIN_RMS) return null;
-    const scaled = samples.map(s => s * YIN_RMS / level);
-    const pitch = detectPitch(scaled.subarray(scaled.length - YIN_WINDOW_SIZE));
+    const pitch = detectPitch(samples.subarray(samples.length - YIN_WINDOW_SIZE));
     if (pitch && pitch > LOW_CHECK_MAX_HZ) return pitch;
-    const low = detectPitchLow(decimate(scaled));
+    const low = detectPitchLow(decimate(samples));
     return low && low >= LOW_ACCEPT_MIN_HZ && low <= LOW_ACCEPT_MAX_HZ ? low : pitch;
   };
 

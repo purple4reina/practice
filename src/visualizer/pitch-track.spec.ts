@@ -119,6 +119,20 @@ describe("detectPitchTrack", () => {
     expect(middle(low).name).toBe("A#1");
   });
 
+  // A bass clarinet's written low C up to F5.
+  test.each([58.27, 98, 146.83, 220, 698.46])("quiet playing at %d Hz reads like loud playing", (hz) => {
+    for (const amp of [0.02, 0.5]) {
+      const points = detectPitchTrack(tone(hz, 500, { amp, harmonics: CLARINET_HARMONICS }), { sampleRate: SR });
+      const right = notNull(points).filter((p) => centsFrom(p.frequency, hz) < 5);
+      expect(right.length).toBe(points.length);
+    }
+  });
+
+  test("room noise yields no detections", () => {
+    const points = detectPitchTrack(tone(440, 500, { amp: 0, noise: 0.02 }), { sampleRate: SR });
+    expect(notNull(points)).toEqual([]);
+  });
+
   test("silence yields no detections", () => {
     const points = detectPitchTrack(silence(1500), { sampleRate: SR });
     expect(points.every((p) => p === null)).toBe(true);
