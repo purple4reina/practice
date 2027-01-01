@@ -57,13 +57,13 @@ test("Show opens the tuner and hears a note; turning it off releases the microph
   expect(QueryParams.get("basic-tuner-enabled")).toBe("true");
   await vi.advanceTimersByTimeAsync(500);
   expect(note()).toBe("A4");
-  expect(panel().style.backgroundColor).toContain("255, 200, 0");
+  expect(panel().style.getPropertyValue("--tuner-tint")).toContain("255, 200, 0");
   expect(parseFloat(needle().style.transform.slice("rotate(".length))).toBeCloseTo(45, 0);
   toggle();
   expect(panel().hidden).toBe(true);
   expect(stopTrack).toHaveBeenCalledTimes(1);
   expect(note()).toBe("");
-  expect(panel().style.backgroundColor).toBe("");
+  expect(panel().style.getPropertyValue("--tuner-tint")).toBe("");
 });
 
 test("the tint tells flat and sharp apart, is absent in tune, and grows with the error", () => {

@@ -11,7 +11,7 @@ const BOTTOM_GAP_PX = 20;
 
 const FULL_TINT_CENTS = 30;  // the tint is strongest from here on
 
-// The card's tint, to be seen from the corner of the eye: blue flat, yellow sharp,
+// The tuner's tint, to be seen from the corner of the eye: blue flat, yellow sharp,
 // stronger the further off, and none in tune. Blue and yellow stay visible away
 // from the center of gaze, where red and green fade.
 export function tint(point: IntonationPoint | null): string {
@@ -77,7 +77,7 @@ export default class BasicTuner {
 
   private show(point: IntonationPoint | null, samples: Float32Array): void {
     this.view.show(point, samples, this.audioContext.sampleRate);
-    this.panel.style.backgroundColor = tint(point);
+    this.panel.style.setProperty("--tuner-tint", tint(point));
   }
 
   // The tuner may be as tall as the window has room for below its top edge.

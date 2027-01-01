@@ -29,6 +29,7 @@ body:not(.basic-mode) .basic-only {
   padding: 10px;
   border: 1px solid lightgrey;
   border-radius: 6px;
+  background-color: var(--tuner-tint);
   transition: background-color 0.1s linear;
 }
 
@@ -69,7 +70,9 @@ body:not(.basic-mode) .basic-only {
     transition: transform 0.025s linear, opacity 0.3s;
   }
   .tuner-stripes {
-    fill: rgba(33, 37, 41, 0.6);  /* see-through, to show the card's tint */
+    /* See-through and without a hue of its own: the blue and yellow tint is
+       picked to be seen from the corner of the eye. */
+    fill: rgba(33, 37, 41, 0.3);
     transition: opacity 0.3s;
   }
   .tuner-row {
@@ -92,6 +95,7 @@ body:not(.basic-mode) .basic-only {
 #basic-tuner:not([hidden]):has(.tuner-strobe) {
   display: flex;
   flex-direction: column;
+  background-color: transparent;  /* the tint goes inside the strobe's own border */
 
   #basic-tuner-view {
     display: flex;
@@ -115,10 +119,13 @@ body:not(.basic-mode) .basic-only {
   }
   .tuner-window {
     border: 1px solid rgba(33, 37, 41, 0.2);
+    border-radius: 6px;
+    background-color: var(--tuner-tint);
+    transition: background-color 0.1s linear;
   }
   .tuner-note {
     stroke: white;  /* an outline, to stand out from the stripes */
-    stroke-width: 6px;
+    stroke-width: 1.6px;
     stroke-linejoin: round;
     paint-order: stroke;
   }
