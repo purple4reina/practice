@@ -75,11 +75,6 @@ body:not(.basic-mode) .basic-only {
   .tuner-row {
     transition: opacity 0.1s;
   }
-  .tuner-window {
-    fill: none;
-    stroke: rgba(33, 37, 41, 0.2);
-    vector-effect: non-scaling-stroke;
-  }
   .tuner-idle {
     opacity: 0.2;
   }
@@ -90,6 +85,42 @@ body:not(.basic-mode) .basic-only {
   }
   .tuner-in-tune {
     fill: #02b025;  /* green */
+  }
+}
+
+/* The strobe's stripes fill the card, with the same padding on each side. */
+#basic-tuner:not([hidden]):has(.tuner-strobe) {
+  display: flex;
+  flex-direction: column;
+
+  #basic-tuner-view {
+    display: flex;
+    flex: 1;
+    margin: 0;
+  }
+}
+.tuner-strobe {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  aspect-ratio: 244 / 124;  /* at least as tall as the dial */
+  max-height: calc(var(--tuner-max-height) - 22px);  /* less the card's edges */
+
+  svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .tuner-window {
+    border: 1px solid rgba(33, 37, 41, 0.2);
+  }
+  .tuner-note {
+    stroke: white;  /* an outline, to stand out from the stripes */
+    stroke-width: 6px;
+    stroke-linejoin: round;
+    paint-order: stroke;
   }
 }
 

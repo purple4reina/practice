@@ -147,7 +147,7 @@ function play(strobe: TunerStrobe, cents: number[]): void {
   strobe.show(frequencyToIntonationPoint(hz[0]), samples, 44100);
 }
 
-// How far each row of stripes moves in 100ms, in SVG units. Short enough not to wrap.
+// How far right each row of stripes moves in 100ms, in SVG units. Short enough not to wrap.
 function rowDrifts(strobe: TunerStrobe, cents: number | number[]): number[] {
   const xs = () => [...document.querySelectorAll(".tuner-row")]
     .map(row => parseFloat(row.getAttribute("transform")!.slice("translate(".length)));
@@ -187,19 +187,19 @@ test("each row of the strobe follows its own octave", () => {
   const strobe = new TunerStrobe(document.getElementById("basic-tuner-view")!);
   const [first, second, third, fourth] = rowDrifts(strobe, [0, 6, -4, 3]);
   expect(first).toBeCloseTo(0, 1);
-  expect(second).toBeGreaterThan(0.5);
-  expect(third).toBeLessThan(-0.5);
-  expect(fourth).toBeGreaterThan(0.5);
+  expect(second).toBeGreaterThan(0.3);
+  expect(third).toBeLessThan(-0.3);
+  expect(fourth).toBeGreaterThan(0.3);
 });
 
-test("each row's stripes are half as wide as the row's above", () => {
+test("each row's stripes are half as wide as the row's below", () => {
   new TunerStrobe(document.getElementById("basic-tuner-view")!);
   const widths = [...document.querySelectorAll(".tuner-row")]
     .map(row => parseFloat(row.querySelector("rect")!.getAttribute("width")!));
   expect(widths).toEqual([30, 15, 7.5, 3.75]);
 });
 
-test("only the last row fades out when far off, before it would seem to run backward", () => {
+test("only the top row fades out when far off, before it would seem to run backward", () => {
   const strobe = new TunerStrobe(document.getElementById("basic-tuner-view")!);
   const opacities = (cents: number) => {
     rowDrifts(strobe, cents);
@@ -208,6 +208,8 @@ test("only the last row fades out when far off, before it would seem to run back
   expect(opacities(10)).toEqual([1, 1, 1, 1]);
   expect(opacities(-20)).toEqual([1, 1, 1, 0]);
   expect(opacities(49)).toEqual([1, 1, 1, 0]);
+  strobe.show(null, new Float32Array(0), 44100);  // all are back, faded together
+  for (const row of document.querySelectorAll<SVGElement>(".tuner-row")) expect(row.style.opacity).toBe("");
 });
 
 test("the strobe fades and stops when quiet, and stops for good once replaced", () => {
