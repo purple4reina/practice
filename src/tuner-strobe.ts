@@ -1,26 +1,28 @@
 import { IN_TUNE_CENTS } from "./tuner-dial";
 import { IntonationPoint } from "./visualizer/pitch-track";
 
-export const STROBE_PERIOD = 60;  // from one stripe to the next
+export const STROBE_PERIOD = 60;  // from one stripe to the next, in the first row
 
 // Each row stands for an octave above the one before, where the same error is twice
-// as many Hz, so it drifts twice as fast.
-const ROW_SPEEDS = [1, 2, 4];
+// as many Hz, so it drifts twice as fast. Its stripes are half as wide,
+// like the rings of a mechanical strobe's disc.
+const ROW_SCALES = [1, 2, 4];
 
 // How fast the first row drifts, in SVG units per second. At 50 cents, the fastest
-// row still moves only a fifth of a period per 60Hz frame. Faster stripes would
+// row still moves only a fifth of its period per 60Hz frame. Faster stripes would
 // seem to run backward, like wagon wheels on film.
-const SPEED_PER_CENT = 3.6;
+const SPEED_PER_CENT = 0.9;
 
 const WIDTH = 220;
 const ROW_HEIGHT = 23;
-const HEIGHT = ROW_SPEEDS.length * ROW_HEIGHT;
+const HEIGHT = ROW_SCALES.length * ROW_HEIGHT;
 
-function row(_speed: number, index: number): string {
+function row(scale: number, index: number): string {
+  const period = STROBE_PERIOD / scale;
   let svg = "";
   // One extra on the left, to drift in from there.
-  for (let x = -STROBE_PERIOD; x < WIDTH; x += STROBE_PERIOD) {
-    svg += `<rect x="${x}" y="${index * ROW_HEIGHT}" width="${STROBE_PERIOD / 2}" height="${ROW_HEIGHT}" />`;
+  for (let x = -period; x < WIDTH; x += period) {
+    svg += `<rect x="${x}" y="${index * ROW_HEIGHT}" width="${period / 2}" height="${ROW_HEIGHT}" />`;
   }
   return `<g class="tuner-row" transform="translate(0)">${svg}</g>`;
 }
@@ -42,7 +44,7 @@ export default class TunerStrobe {
     parent.innerHTML = `
       <svg class="tuner-strobe" viewBox="-122 -116 244 124" role="img" aria-label="Tuner">
         <svg x="${-WIDTH / 2}" y="-106" width="${WIDTH}" height="${HEIGHT}">
-          <g class="tuner-stripes">${ROW_SPEEDS.map(row).join("")}</g>
+          <g class="tuner-stripes">${ROW_SCALES.map(row).join("")}</g>
         </svg>
         <rect class="tuner-window" x="${-WIDTH / 2}" y="-106" width="${WIDTH}" height="${HEIGHT}" />
         <text class="tuner-note" y="-14"></text>
@@ -77,7 +79,7 @@ export default class TunerStrobe {
     this.lastFrame = now;
     this.offset = ((moved % STROBE_PERIOD) + STROBE_PERIOD) % STROBE_PERIOD;
     this.rows.forEach((row, i) => {
-      row.setAttribute("transform", `translate(${(this.offset * ROW_SPEEDS[i]) % STROBE_PERIOD})`);
+      row.setAttribute("transform", `translate(${(this.offset * ROW_SCALES[i]) % (STROBE_PERIOD / ROW_SCALES[i])})`);
     });
     requestAnimationFrame(this.frame);
   };

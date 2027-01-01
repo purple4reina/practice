@@ -147,7 +147,10 @@ function rowDrifts(strobe: TunerStrobe, cents: number): number[] {
   const before = xs();
   vi.advanceTimersByTime(100);
   return xs().map((x, i) => x - before[i])
-    .map(moved => moved - STROBE_PERIOD * Math.round(moved / STROBE_PERIOD));
+    .map((moved, i) => {
+      const period = STROBE_PERIOD / 2 ** i;
+      return moved - period * Math.round(moved / period);
+    });
 }
 const drift = (strobe: TunerStrobe, cents: number) => rowDrifts(strobe, cents)[0];
 
@@ -169,6 +172,13 @@ test("each row of the strobe drifts twice as fast as the one before, and all sta
     expect(third / first).toBeCloseTo(4);
   }
   for (const moved of rowDrifts(strobe, 0)) expect(moved).toBeCloseTo(0);
+});
+
+test("each row's stripes are half as wide as the row's above", () => {
+  new TunerStrobe(document.getElementById("basic-tuner-view")!);
+  const widths = [...document.querySelectorAll(".tuner-row")]
+    .map(row => parseFloat(row.querySelector("rect")!.getAttribute("width")!));
+  expect(widths).toEqual([30, 15, 7.5]);
 });
 
 test("the strobe fades and stops when quiet, and stops for good once replaced", () => {
