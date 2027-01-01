@@ -34,14 +34,19 @@ const SPECTROGRAM_COLOR_STOPS: [number, number, number][] = [
   [0xc0, 0x26, 0x8a], [0xf5, 0x6a, 0x2a], [0xff, 0xd0, 0x3a],
 ];
 
+// RGBA per level. The background -> light purple step is a fade-in of light purple
+// rather than a color blend: it looks the same over the plain background, but lets
+// the pitch colors show through from behind.
 function buildSpectrogramLut(): Uint8ClampedArray {
-  const lut = new Uint8ClampedArray(256 * 3);
+  const lut = new Uint8ClampedArray(256 * 4);
   const segs = SPECTROGRAM_COLOR_STOPS.length - 1;
   for (let i = 0; i < 256; i++) {
     const v = (i / 255) * segs, k = Math.min(segs - 1, Math.floor(v)), fr = v - k;
+    const from = SPECTROGRAM_COLOR_STOPS[Math.max(1, k)], to = SPECTROGRAM_COLOR_STOPS[k + 1];
     for (let c = 0; c < 3; c++) {
-      lut[i * 3 + c] = SPECTROGRAM_COLOR_STOPS[k][c] * (1 - fr) + SPECTROGRAM_COLOR_STOPS[k + 1][c] * fr;
+      lut[i * 4 + c] = from[c] * (1 - fr) + to[c] * fr;
     }
+    lut[i * 4 + 3] = Math.min(1, v) * 255;
   }
   return lut;
 }
@@ -206,7 +211,7 @@ export default class Visualizer {
     loBin: number; // trimmed row range, inclusive
     hiBin: number;
   } | null = null;
-  private spectrogramImage: { key: string; image: ImageData } | null = null;
+  private spectrogramImage: { key: string; image: HTMLCanvasElement } | null = null;
   private static readonly SPECTROGRAM_LUT = buildSpectrogramLut();
   private statsDiv = document.getElementById('visualization-stats') as HTMLElement;
 
@@ -961,11 +966,12 @@ export default class Visualizer {
     this.ctx.fillRect(0, 0, width, height);
 
     const spectrogramMode = this.type === 'spectrogram';
-    if (spectrogramMode) {
-      this.drawSpectrogram();
-    } else if (this.loudnessData.length >= 2 && this.tuner.detectionEnabled()) {
+    if (this.loudnessData.length >= 2 && this.tuner.detectionEnabled()) {
       // Draw pitch-colored background bands
       this.drawPitchBackground(this.loudnessData);
+    }
+    if (spectrogramMode) {
+      this.drawSpectrogram();
     }
 
     if (this.loudnessData.length === 0) {
@@ -1155,23 +1161,29 @@ export default class Visualizer {
   }
 
   // Paints the spectrogram over the whole canvas: time on x (same mapping as the
-  // waveform), pitch on y over the trimmed row range, louder = deeper purple.
+  // waveform), pitch on y over the trimmed row range, louder = deeper purple. Quiet
+  // parts are see-through, so it goes through an offscreen canvas: putImageData would
+  // replace what's already drawn behind it instead of blending.
   private drawSpectrogram(): void {
     const result = this.spectrogram?.result;
     if (!this.spectrogram || !result) return;
     const { width, height } = this.options;
     const key = `${this.viewStartTime}|${this.viewDuration}|${result.frames}`;
     if (this.spectrogramImage?.key !== key) {
-      this.spectrogramImage = { key, image: this.renderSpectrogram(result, this.spectrogram.loBin, this.spectrogram.hiBin, width, height) };
+      const image = document.createElement('canvas');
+      image.width = width;
+      image.height = height;
+      image.getContext('2d')!.putImageData(
+        this.renderSpectrogram(result, this.spectrogram.loBin, this.spectrogram.hiBin, width, height), 0, 0);
+      this.spectrogramImage = { key, image };
     }
-    this.ctx.putImageData(this.spectrogramImage.image, 0, 0);
+    this.ctx.drawImage(this.spectrogramImage.image, 0, 0);
   }
 
   private renderSpectrogram(result: SpectrogramResult, lo: number, hi: number, width: number, height: number): ImageData {
     const { frames, bins, frameMs, db } = result;
     const image = this.ctx.createImageData(width, height);
     const px = image.data, lut = Visualizer.SPECTROGRAM_LUT;
-    const bg = SPECTROGRAM_COLOR_STOPS[0];
     const column = new Float32Array(bins);
     const floor = SPECTROGRAM_FLOOR_DB;
     // Precompute each pixel row's (fractional) bin; row 0 is the top (highest pitch).
@@ -1184,29 +1196,23 @@ export default class Visualizer {
       let f0 = Math.ceil(t0 / frameMs), f1 = Math.floor(t1 / frameMs);
       if (f1 < f0) { f0 = f1 = Math.round((t0 + t1) / 2 / frameMs); }
       f0 = Math.max(0, f0); f1 = Math.min(frames - 1, f1);
-      const hasData = f0 <= f1;
-      if (hasData) {
-        column.fill(-Infinity);
-        // Zoomed out, a column spans many frames: take the loudest (stride caps the cost).
-        const stride = Math.max(1, Math.floor((f1 - f0 + 1) / 16));
-        for (let f = f0; f <= f1; f += stride) {
-          const base = f * bins;
-          for (let b = lo; b <= hi; b++) {
-            const v = db[base + b];
-            if (v > column[b]) column[b] = v;
-          }
+      if (f0 > f1) continue; // no data: stays transparent
+      column.fill(-Infinity);
+      // Zoomed out, a column spans many frames: take the loudest (stride caps the cost).
+      const stride = Math.max(1, Math.floor((f1 - f0 + 1) / 16));
+      for (let f = f0; f <= f1; f += stride) {
+        const base = f * bins;
+        for (let b = lo; b <= hi; b++) {
+          const v = db[base + b];
+          if (v > column[b]) column[b] = v;
         }
       }
       for (let y = 0; y < height; y++) {
         const i = (y * width + x) * 4;
-        if (!hasData) {
-          px[i] = bg[0]; px[i + 1] = bg[1]; px[i + 2] = bg[2]; px[i + 3] = 255;
-          continue;
-        }
         const fb = rowBin[y], b0 = Math.floor(fb), b1 = Math.min(hi, b0 + 1), fr = fb - b0;
         const v = column[b0] * (1 - fr) + column[b1] * fr;
         const level = Math.max(0, Math.min(255, Math.round(((v - floor) / -floor) * 255)));
-        px[i] = lut[level * 3]; px[i + 1] = lut[level * 3 + 1]; px[i + 2] = lut[level * 3 + 2]; px[i + 3] = 255;
+        for (let c = 0; c < 4; c++) px[i + c] = lut[level * 4 + c];
       }
     }
     return image;

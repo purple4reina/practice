@@ -332,3 +332,36 @@ describe("sticky zoom across takes", () => {
     expect(viewDuration(v) / 12000).toBeCloseTo(fraction, 5);
   });
 });
+
+describe("pitch colors behind the spectrogram", () => {
+  function drawOrder(detection: boolean) {
+    const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext) as any;
+    visualizer.drawVisualization(fakeClip(), 0);
+    visualizer.type = "spectrogram";
+    visualizer.tuner.detectionEnabled = () => detection;
+    const order: string[] = [];
+    visualizer.drawPitchBackground = () => order.push("pitch");
+    visualizer.drawSpectrogram = () => order.push("spectrogram");
+    visualizer.draw();
+    return order;
+  }
+
+  test("are drawn first, and only with pitch detection on", () => {
+    expect(drawOrder(true)).toEqual(["pitch", "spectrogram"]);
+    expect(drawOrder(false)).toEqual(["spectrogram"]);
+  });
+
+  test("show through quiet parts, which look unchanged over the plain background", () => {
+    const lut = (Visualizer as any).SPECTROGRAM_LUT as Uint8ClampedArray;
+    const alpha = (level: number) => lut[level * 4 + 3];
+    expect(alpha(0)).toBe(0);
+    expect(alpha(43)).toBe(255); // light purple and louder is solid
+    expect(alpha(255)).toBe(255);
+    // Halfway from background #f8f9fa to light purple #e6d4fe.
+    const a = alpha(21) / 255, t = (21 / 255) * 6;
+    [[0xf8, 0xe6], [0xf9, 0xd4], [0xfa, 0xfe]].forEach(([bg, purple], c) => {
+      const shown = bg * (1 - a) + lut[21 * 4 + c] * a;
+      expect(Math.abs(shown - (bg * (1 - t) + purple * t))).toBeLessThan(1);
+    });
+  });
+});
