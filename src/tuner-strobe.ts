@@ -1,28 +1,28 @@
 import { IN_TUNE_CENTS } from "./tuner-dial";
 import { IntonationPoint } from "./visualizer/pitch-track";
 
-// Stripes repeat this often in the widest row. Each row below is twice as fine.
-export const STROBE_PERIOD = 60;
-const ROWS = 3;
+export const STROBE_PERIOD = 60;  // from one stripe to the next
 
-// How fast the stripes drift, in SVG units per second. At 50 cents, the finest row
-// still moves only a fifth of its period per 60Hz frame. Faster stripes would
+// Each row stands for an octave above the one before, where the same error is twice
+// as many Hz, so it drifts twice as fast.
+const ROW_SPEEDS = [1, 2, 4];
+
+// How fast the first row drifts, in SVG units per second. At 50 cents, the fastest
+// row still moves only a fifth of a period per 60Hz frame. Faster stripes would
 // seem to run backward, like wagon wheels on film.
 const SPEED_PER_CENT = 3.6;
 
 const WIDTH = 220;
 const ROW_HEIGHT = 23;
+const HEIGHT = ROW_SPEEDS.length * ROW_HEIGHT;
 
-function stripes(): string {
+function row(_speed: number, index: number): string {
   let svg = "";
-  for (let row = 0; row < ROWS; row++) {
-    const period = STROBE_PERIOD / 2 ** row;
-    // One period extra on the left, for the stripes to drift in from.
-    for (let x = -STROBE_PERIOD; x < WIDTH; x += period) {
-      svg += `<rect x="${x}" y="${row * ROW_HEIGHT}" width="${period / 2}" height="${ROW_HEIGHT}" />`;
-    }
+  // One extra on the left, to drift in from there.
+  for (let x = -STROBE_PERIOD; x < WIDTH; x += STROBE_PERIOD) {
+    svg += `<rect x="${x}" y="${index * ROW_HEIGHT}" width="${STROBE_PERIOD / 2}" height="${ROW_HEIGHT}" />`;
   }
-  return svg;
+  return `<g class="tuner-row" transform="translate(0)">${svg}</g>`;
 }
 
 // Stripes that stand still in tune, and drift left when flat and right when sharp,
@@ -30,9 +30,10 @@ function stripes(): string {
 // unlike on a mechanical strobe, where low notes drift slower.
 export default class TunerStrobe {
   private stripes: SVGElement;
+  private rows: SVGElement[];
   private note: SVGElement;
   private cents: number | null = null;
-  private offset = 0;
+  private offset = 0;  // of the first row
   private lastFrame = 0;
   private running = false;
 
@@ -40,13 +41,14 @@ export default class TunerStrobe {
     // The same size as the dial, so that switching doesn't move the page.
     parent.innerHTML = `
       <svg class="tuner-strobe" viewBox="-122 -116 244 124" role="img" aria-label="Tuner">
-        <svg x="${-WIDTH / 2}" y="-106" width="${WIDTH}" height="${ROWS * ROW_HEIGHT}">
-          <g class="tuner-stripes" transform="translate(0)">${stripes()}</g>
+        <svg x="${-WIDTH / 2}" y="-106" width="${WIDTH}" height="${HEIGHT}">
+          <g class="tuner-stripes">${ROW_SPEEDS.map(row).join("")}</g>
         </svg>
-        <rect class="tuner-window" x="${-WIDTH / 2}" y="-106" width="${WIDTH}" height="${ROWS * ROW_HEIGHT}" />
+        <rect class="tuner-window" x="${-WIDTH / 2}" y="-106" width="${WIDTH}" height="${HEIGHT}" />
         <text class="tuner-note" y="-14"></text>
       </svg>`;
     this.stripes = parent.querySelector(".tuner-stripes")!;
+    this.rows = [...parent.querySelectorAll<SVGElement>(".tuner-row")];
     this.note = parent.querySelector(".tuner-note")!;
     this.show(null);
   }
@@ -74,7 +76,9 @@ export default class TunerStrobe {
     const moved = this.offset + this.cents * SPEED_PER_CENT * (now - this.lastFrame) / 1000;
     this.lastFrame = now;
     this.offset = ((moved % STROBE_PERIOD) + STROBE_PERIOD) % STROBE_PERIOD;
-    this.stripes.setAttribute("transform", `translate(${this.offset})`);
+    this.rows.forEach((row, i) => {
+      row.setAttribute("transform", `translate(${(this.offset * ROW_SPEEDS[i]) % STROBE_PERIOD})`);
+    });
     requestAnimationFrame(this.frame);
   };
 }

@@ -139,15 +139,17 @@ test("the dial points up in tune, left when flat, and fades when quiet", () => {
   expect(needle().classList.contains("tuner-idle")).toBe(true);
 });
 
-// The stripes' movement over 100ms, in SVG units. Short enough not to wrap.
-function drift(strobe: TunerStrobe, cents: number): number {
-  const x = () => parseFloat(document.querySelector(".tuner-stripes")!.getAttribute("transform")!.slice("translate(".length));
+// How far each row of stripes moves in 100ms, in SVG units. Short enough not to wrap.
+function rowDrifts(strobe: TunerStrobe, cents: number): number[] {
+  const xs = () => [...document.querySelectorAll(".tuner-row")]
+    .map(row => parseFloat(row.getAttribute("transform")!.slice("translate(".length)));
   strobe.show(frequencyToIntonationPoint(440 * 2 ** (cents / 1200)));
-  const before = x();
+  const before = xs();
   vi.advanceTimersByTime(100);
-  const moved = x() - before;
-  return moved - STROBE_PERIOD * Math.round(moved / STROBE_PERIOD);
+  return xs().map((x, i) => x - before[i])
+    .map(moved => moved - STROBE_PERIOD * Math.round(moved / STROBE_PERIOD));
 }
+const drift = (strobe: TunerStrobe, cents: number) => rowDrifts(strobe, cents)[0];
 
 test("the strobe stands still in tune, drifts left when flat and right when sharp, faster when further off", () => {
   const strobe = new TunerStrobe(document.getElementById("basic-tuner-view")!);
@@ -156,6 +158,17 @@ test("the strobe stands still in tune, drifts left when flat and right when shar
   expect(drift(strobe, 20)).toBeGreaterThan(1.5 * drift(strobe, 10));
   expect(drift(strobe, -10)).toBeLessThan(0);
   expect(note()).toBe("A4");
+});
+
+test("each row of the strobe drifts twice as fast as the one before, and all stand still in tune", () => {
+  const strobe = new TunerStrobe(document.getElementById("basic-tuner-view")!);
+  for (const cents of [-10, 10]) {
+    const [first, second, third] = rowDrifts(strobe, cents);
+    expect(Math.sign(first)).toBe(Math.sign(cents));
+    expect(second / first).toBeCloseTo(2);
+    expect(third / first).toBeCloseTo(4);
+  }
+  for (const moved of rowDrifts(strobe, 0)) expect(moved).toBeCloseTo(0);
 });
 
 test("the strobe fades and stops when quiet, and stops for good once replaced", () => {
