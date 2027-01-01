@@ -6,15 +6,23 @@ export const STROBE_PERIOD = 60;  // from one stripe to the next, in the first r
 // Each row stands for an octave above the one before, where the same error is twice
 // as many Hz, so it drifts twice as fast. Its stripes are half as wide,
 // like the rings of a mechanical strobe's disc.
-const ROW_SCALES = [1, 2, 4];
+const ROW_SCALES = [1, 2, 4, 8];
 
-// How fast the first row drifts, in SVG units per second. At 50 cents, the fastest
-// row still moves only a fifth of its period per 60Hz frame. Faster stripes would
-// seem to run backward, like wagon wheels on film.
-const SPEED_PER_CENT = 0.9;
+const SPEED_PER_CENT = 0.9;  // of the first row, in SVG units per second
+
+// Stripes that move half a period or more per frame seem to run backward, like wagon
+// wheels on film. So a row fades out as it nears that at a slow 30Hz frame rate.
+// Only the last row gets there, at 12 to 16 cents.
+const FADE_START = 0.4;  // periods per frame
+const FADE_END = 0.5;
+
+function rowOpacity(cents: number, scale: number): number {
+  const periodsPerFrame = Math.abs(cents) * SPEED_PER_CENT * scale / (STROBE_PERIOD / scale) / 30;
+  return Math.min(1, Math.max(0, (FADE_END - periodsPerFrame) / (FADE_END - FADE_START)));
+}
 
 const WIDTH = 220;
-const ROW_HEIGHT = 23;
+const ROW_HEIGHT = 18;
 const HEIGHT = ROW_SCALES.length * ROW_HEIGHT;
 
 function row(scale: number, index: number): string {
@@ -75,11 +83,13 @@ export default class TunerStrobe {
       return;
     }
     const now = performance.now();
-    const moved = this.offset + this.cents * SPEED_PER_CENT * (now - this.lastFrame) / 1000;
+    const cents = this.cents;
+    const moved = this.offset + cents * SPEED_PER_CENT * (now - this.lastFrame) / 1000;
     this.lastFrame = now;
     this.offset = ((moved % STROBE_PERIOD) + STROBE_PERIOD) % STROBE_PERIOD;
     this.rows.forEach((row, i) => {
       row.setAttribute("transform", `translate(${(this.offset * ROW_SCALES[i]) % (STROBE_PERIOD / ROW_SCALES[i])})`);
+      row.style.opacity = String(rowOpacity(cents, ROW_SCALES[i]));
     });
     requestAnimationFrame(this.frame);
   };

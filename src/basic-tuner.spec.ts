@@ -165,11 +165,12 @@ test("the strobe stands still in tune, drifts left when flat and right when shar
 
 test("each row of the strobe drifts twice as fast as the one before, and all stand still in tune", () => {
   const strobe = new TunerStrobe(document.getElementById("basic-tuner-view")!);
-  for (const cents of [-10, 10]) {
-    const [first, second, third] = rowDrifts(strobe, cents);
+  for (const cents of [-3, 3]) {
+    const [first, second, third, fourth] = rowDrifts(strobe, cents);
     expect(Math.sign(first)).toBe(Math.sign(cents));
     expect(second / first).toBeCloseTo(2);
     expect(third / first).toBeCloseTo(4);
+    expect(fourth / first).toBeCloseTo(8);
   }
   for (const moved of rowDrifts(strobe, 0)) expect(moved).toBeCloseTo(0);
 });
@@ -178,7 +179,18 @@ test("each row's stripes are half as wide as the row's above", () => {
   new TunerStrobe(document.getElementById("basic-tuner-view")!);
   const widths = [...document.querySelectorAll(".tuner-row")]
     .map(row => parseFloat(row.querySelector("rect")!.getAttribute("width")!));
-  expect(widths).toEqual([30, 15, 7.5]);
+  expect(widths).toEqual([30, 15, 7.5, 3.75]);
+});
+
+test("only the last row fades out when far off, before it would seem to run backward", () => {
+  const strobe = new TunerStrobe(document.getElementById("basic-tuner-view")!);
+  const opacities = (cents: number) => {
+    rowDrifts(strobe, cents);
+    return [...document.querySelectorAll<SVGElement>(".tuner-row")].map(row => parseFloat(row.style.opacity));
+  };
+  expect(opacities(10)).toEqual([1, 1, 1, 1]);
+  expect(opacities(-20)).toEqual([1, 1, 1, 0]);
+  expect(opacities(49)).toEqual([1, 1, 1, 0]);
 });
 
 test("the strobe fades and stops when quiet, and stops for good once replaced", () => {
