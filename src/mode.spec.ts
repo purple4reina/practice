@@ -55,13 +55,30 @@ test("switching updates the page and the URL, and reports the new mode", () => {
   expect(onChange.mock.calls).toEqual([["basic"], ["scientific"]]);
 });
 
+test("with only the tuner on, Basic is titled Practice Tuner", () => {
+  initModes(vi.fn());
+  const title = () => [document.title, document.querySelector("h1")!.textContent];
+  const toggle = (id: string) => document.getElementById(id)!.click();
+  choose("basic");
+  toggle("basic-tuner-enabled");
+  expect(title()).toEqual(["Practice Metronome", "Practice Metronome"]);
+  toggle("basic-metronome-enabled");
+  expect(title()).toEqual(["Practice Tuner", "Practice Tuner"]);
+  choose("scientific");
+  expect(title()).toEqual(["Practice Recorder", "Practice Recorder"]);
+  choose("basic");
+  expect(title()).toEqual(["Practice Tuner", "Practice Tuner"]);
+  toggle("basic-tuner-enabled");
+  expect(title()).toEqual(["Practice Metronome", "Practice Metronome"]);
+});
+
 test("Basic's menu has only its own items, with the mode first", () => {
   const visible = (el: Element) => !el.closest(".scientific-only");
   const menu = document.getElementById("offcanvasRight")!;
   expect([...menu.querySelectorAll("h6")].filter(visible).map(e => e.textContent))
     .toEqual(["General", "Metronome", "Tuner", "Tools"]);
   expect([...menu.querySelectorAll(".offcanvas-body :is(input, select, button, a)")].filter(visible).map(e => e.id))
-    .toEqual(["mode", "rec-click-flash", "rec-silencing-minus", "rec-silencing", "rec-silencing-plus",
+    .toEqual(["mode", "basic-metronome-enabled", "rec-click-flash", "rec-silencing-minus", "rec-silencing", "rec-silencing-plus",
       "basic-tuner-enabled", "basic-tuner-type",
       "tapper", "drone", "drone-pitch", "drone-octave"]);
 });

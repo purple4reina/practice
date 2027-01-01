@@ -2,11 +2,14 @@ import QueryParams from "./query-params";
 
 export type Mode = "basic" | "scientific";
 
-const TITLES: Record<Mode, string> = {
-  basic: "Practice Metronome",
-  // The iOS app is sold under its own name.
-  scientific: import.meta.env.MODE === "ios" ? "Practice to Perfection" : "Practice Recorder",
-};
+// The iOS app is sold under its own name.
+const SCIENTIFIC_TITLE = import.meta.env.MODE === "ios" ? "Practice to Perfection" : "Practice Recorder";
+
+function title(): string {
+  if (!isBasicMode()) return SCIENTIFIC_TITLE;
+  const on = (id: string) => (document.getElementById(id) as HTMLInputElement).checked;
+  return on("basic-tuner-enabled") && !on("basic-metronome-enabled") ? "Practice Tuner" : "Practice Metronome";
+}
 
 export function isBasicMode(): boolean {
   return document.body.classList.contains("basic-mode");
@@ -24,10 +27,17 @@ export function initModes(onChange: (mode: Mode) => void): void {
     show(mode);
     onChange(mode);
   });
+  for (const id of ["basic-metronome-enabled", "basic-tuner-enabled"]) {
+    document.getElementById(id)!.addEventListener("click", showTitle);
+  }
 }
 
 function show(mode: Mode): void {
   document.body.classList.toggle("basic-mode", mode === "basic");
-  document.title = TITLES[mode];
-  document.querySelectorAll(".app-title").forEach(el => el.textContent = TITLES[mode]);
+  showTitle();
+}
+
+function showTitle(): void {
+  document.title = title();
+  document.querySelectorAll(".app-title").forEach(el => el.textContent = document.title);
 }

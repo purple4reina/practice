@@ -133,3 +133,33 @@ test("Scientific's Recording Metronome and Recording Speed settings don't affect
   run(2);
   expect(sounds[1].when - sounds[0].when).toBeCloseTo(1);
 });
+
+const shown = () => ["basic-play-row", "basic-blocks"].map(id => !document.getElementById(id)!.hidden);
+const toggleOn = () => document.getElementById("basic-metronome-enabled")!.click();
+
+test("turning it off hides and stops it, and it can't be started until it's back on", () => {
+  create();
+  expect(shown()).toEqual([true, true]);
+  basic.play();
+  run(2);
+  toggleOn();
+  expect(shown()).toEqual([false, false]);
+  const count = sounds.length;
+  basic.toggle();  // the space bar
+  basic.play();
+  run(3);
+  expect(sounds).toHaveLength(count);
+  toggleOn();
+  expect(shown()).toEqual([true, true]);
+  run(3);
+  expect(sounds).toHaveLength(count);  // it doesn't start again by itself
+  basic.toggle();
+  run(2);
+  expect(sounds.length).toBeGreaterThan(count);
+});
+
+test("the URL remembers that it's off", () => {
+  create({ "basic-metronome-enabled": "false" });
+  expect(shown()).toEqual([false, false]);
+  expect((document.getElementById("basic-metronome-enabled") as HTMLInputElement).checked).toBe(false);
+});

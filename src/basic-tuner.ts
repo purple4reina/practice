@@ -54,6 +54,8 @@ export default class BasicTuner {
     this.createView();
     document.getElementById("basic-tuner-enabled")!.addEventListener("click", () => this.update());
     window.addEventListener("resize", () => this.fitHeight());
+    // The metronome's play icon is above the tuner.
+    document.getElementById("basic-metronome-enabled")!.addEventListener("click", () => this.fitHeight());
     this.update();
   }
 

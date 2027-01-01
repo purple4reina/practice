@@ -6,8 +6,8 @@
     <title>Practice Recorder</title>
 
     <link rel="icon" href="/practice/assets/favicon-e0Td6Q3m.ico" />
-    <script type="module" crossorigin src="/practice/assets/index-DcKNZ2rB.js"></script>
-    <link rel="stylesheet" crossorigin href="/practice/assets/index-qwRPWW97.css">
+    <script type="module" crossorigin src="/practice/assets/index-BvmHCMt3.js"></script>
+    <link rel="stylesheet" crossorigin href="/practice/assets/index-B9BA7wrZ.css">
   </head>
   <body>
     <div class="container">
@@ -24,7 +24,7 @@
       </div>
     <div class="container text-center" id="main">
       <div class="basic-only">
-        <div class="row">
+        <div class="row" id="basic-play-row">
           <div class="col">
             <i id="basic-play" class="bi bi-play-circle" style="display:inline-block"></i>
             <i id="basic-playing" class="bi bi-play-circle blinking" style="display:none"></i>
@@ -34,7 +34,7 @@
           <div class="container" id="basic-blocks"></div>
           <div id="basic-tuner" hidden>
             <div id="basic-tuner-view"></div>
-            <div class="text-danger" id="basic-tuner-error" hidden>The tuner can't use the microphone. Allow it, then turn Show off and on.</div>
+            <div class="text-danger" id="basic-tuner-error" hidden>The tuner can't use the microphone. Allow it, then turn the tuner off and on.</div>
           </div>
         </div>
       </div>
@@ -170,6 +170,15 @@
         <hr></hr>
         <h6>Metronome</h6>
         <div class="offcanvas-section">
+          <!-- basic metronome -->
+          <div class="row basic-only">
+            <div class="col-8">
+              On:
+            </div>
+            <div class="col input-group form-check form-switch">
+              <input class="form-check-input" id="basic-metronome-enabled" type="checkbox" role="switch" checked>
+            </div>
+          </div>
           <!-- recording metronome -->
           <div class="row scientific-only">
             <div class="col-8">
@@ -212,10 +221,10 @@
         <hr class="basic-only"></hr>
         <h6 class="basic-only">Tuner</h6>
         <div class="offcanvas-section basic-only">
-          <!-- show tuner -->
+          <!-- basic tuner -->
           <div class="row">
             <div class="col-8">
-              Show:
+              On:
             </div>
             <div class="col input-group form-check form-switch">
               <input class="form-check-input" id="basic-tuner-enabled" type="checkbox" role="switch">
