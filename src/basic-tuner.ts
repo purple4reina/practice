@@ -1,5 +1,6 @@
 import QueryParams from "./query-params";
 import TunerDial, { IN_TUNE_CENTS } from "./tuner-dial";
+import TunerStrobe from "./tuner-strobe";
 import { boolSwitchControls } from "./controls";
 import { isBasicMode } from "./mode";
 import { LIVE_WINDOW_SIZE, livePitchTracker } from "./live-pitch";
@@ -27,6 +28,7 @@ interface TunerView {
 
 const TYPES: Record<string, new (parent: HTMLElement) => TunerView> = {
   dial: TunerDial,
+  strobe: TunerStrobe,
 };
 
 // Basic mode's live tuner. It holds the microphone only while it is on screen.

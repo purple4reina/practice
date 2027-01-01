@@ -32,7 +32,8 @@ body:not(.basic-mode) .basic-only {
   transition: background-color 0.1s linear;
 }
 
-.tuner-dial {
+.tuner-dial,
+.tuner-strobe {
   display: block;
   width: 100%;
   max-height: calc(var(--tuner-max-height) - 30px);  /* less the card's edges */
@@ -66,6 +67,15 @@ body:not(.basic-mode) .basic-only {
     vector-effect: none;  /* thicker on a bigger dial, so it's easy to see */
     stroke-linecap: round;
     transition: transform 0.025s linear, opacity 0.3s;
+  }
+  .tuner-stripes {
+    fill: rgba(33, 37, 41, 0.6);  /* see-through, to show the card's tint */
+    transition: opacity 0.3s;
+  }
+  .tuner-window {
+    fill: none;
+    stroke: rgba(33, 37, 41, 0.2);
+    vector-effect: non-scaling-stroke;
   }
   .tuner-idle {
     opacity: 0.2;

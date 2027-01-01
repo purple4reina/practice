@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import BasicTuner, { tint } from "./basic-tuner";
 import QueryParams from "./query-params";
 import TunerDial from "./tuner-dial";
+import TunerStrobe, { STROBE_PERIOD } from "./tuner-strobe";
 import { frequencyToIntonationPoint } from "./visualizer/pitch-track";
 import { resetDom } from "./test-support/dom";
 
@@ -136,4 +137,51 @@ test("the dial points up in tune, left when flat, and fades when quiet", () => {
   expect(parseFloat(needle().style.transform.slice("rotate(".length))).toBeCloseTo(-72);
   dial.show(null);
   expect(needle().classList.contains("tuner-idle")).toBe(true);
+});
+
+// The stripes' movement over 100ms, in SVG units. Short enough not to wrap.
+function drift(strobe: TunerStrobe, cents: number): number {
+  const x = () => parseFloat(document.querySelector(".tuner-stripes")!.getAttribute("transform")!.slice("translate(".length));
+  strobe.show(frequencyToIntonationPoint(440 * 2 ** (cents / 1200)));
+  const before = x();
+  vi.advanceTimersByTime(100);
+  const moved = x() - before;
+  return moved - STROBE_PERIOD * Math.round(moved / STROBE_PERIOD);
+}
+
+test("the strobe stands still in tune, drifts left when flat and right when sharp, faster when further off", () => {
+  const strobe = new TunerStrobe(document.getElementById("basic-tuner-view")!);
+  expect(drift(strobe, 0)).toBeCloseTo(0);
+  expect(drift(strobe, 10)).toBeGreaterThan(0);
+  expect(drift(strobe, 20)).toBeGreaterThan(1.5 * drift(strobe, 10));
+  expect(drift(strobe, -10)).toBeLessThan(0);
+  expect(note()).toBe("A4");
+});
+
+test("the strobe fades and stops when quiet, and stops for good once replaced", () => {
+  const parent = document.getElementById("basic-tuner-view")!;
+  const strobe = new TunerStrobe(parent);
+  expect(vi.getTimerCount()).toBe(0);
+  drift(strobe, 20);
+  strobe.show(null);
+  expect(document.querySelector(".tuner-stripes")!.classList.contains("tuner-idle")).toBe(true);
+  expect(note()).toBe("");
+  vi.advanceTimersByTime(100);
+  expect(vi.getTimerCount()).toBe(0);
+  drift(strobe, 20);
+  new TunerDial(parent);
+  vi.advanceTimersByTime(100);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+test("the type menu switches to the strobe, and the URL remembers it", () => {
+  create();
+  const select = document.getElementById("basic-tuner-type") as HTMLSelectElement;
+  select.value = "strobe";
+  select.dispatchEvent(new Event("change"));
+  expect(document.querySelector(".tuner-strobe")).not.toBeNull();
+  expect(document.querySelector(".tuner-dial")).toBeNull();
+  resetDom();
+  create();
+  expect(document.querySelector(".tuner-strobe")).not.toBeNull();
 });
