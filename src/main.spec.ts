@@ -1,5 +1,5 @@
 // Mode switching in the real app controller, with the audio devices faked.
-import { expect, test, beforeEach, afterEach, vi } from "vitest";
+import { expect, describe, test, beforeEach, afterEach, vi } from "vitest";
 import { resetDom } from "./test-support/dom";
 import { installFakeCanvasContext } from "./test-support/fake-canvas";
 import { installFakeLocalStorage } from "./test-support/fake-storage";
@@ -110,4 +110,62 @@ test("Scientific's blocks are the same after a visit to Basic", async () => {
   document.querySelector<HTMLElement>('#basic-blocks [id$="-bpm-plus"]')!.click();
   choose("scientific");
   expect(blocks()).toBe(before);
+});
+
+describe("auto-play after a recording", () => {
+  let workers: any[];
+
+  beforeEach(() => {
+    workers = [];
+    vi.stubGlobal("Worker", class {
+      postMessage() {}
+      terminate() {}
+      constructor() { workers.push(this); }
+    });
+  });
+
+  async function recordTake(query: string) {
+    await load(query);
+    click("record");
+    await vi.advanceTimersByTimeAsync(6000);
+    click("recording");
+    await vi.advanceTimersByTimeAsync(0);
+  }
+  const finish = () => workers[0].onmessage({ data: { points: [], done: true } });
+
+  test("starts right after the pause with nothing to analyze", async () => {
+    await recordTake("");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  test("waits for the pitch analysis", async () => {
+    await recordTake("pitch-detection-enabled=true");
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(play).not.toHaveBeenCalled();
+    finish();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  test("turning pitch detection off mid-analysis lets it start", async () => {
+    await recordTake("pitch-detection-enabled=true");
+    document.getElementById("pitch-detection-enabled")!.click();
+    await vi.advanceTimersByTimeAsync(600);
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ["Play", () => click("play"), 1],
+    ["a seek", () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "0" })), 0],
+    ["a new recording", () => click("record"), 0],
+    ["Basic mode", () => choose("basic"), 0],
+  ])("%s during the analysis cancels it", async (_, act, plays) => {
+    await recordTake("pitch-detection-enabled=true");
+    act();
+    await vi.advanceTimersByTimeAsync(0);
+    finish();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(play).toHaveBeenCalledTimes(plays);
+  });
 });

@@ -90,6 +90,8 @@ class WebAudioRecorderController {
   private startRecordingTimeout: number = 0;
   private stopRecordingTimeout: number = 0;
   private stopTimeout: number = 0;
+  private autoPlayPending = false; // waiting for the analysis, or the pause after it
+  private autoPlayTimeout: number = 0;
   private videoStopPromise: Promise<Blob | null> | null = null;
 
   private clipSettings: ClipSettings;
@@ -123,6 +125,7 @@ class WebAudioRecorderController {
       toggleBasic: () => this.basicMetronome.toggle(),
     });
     this.visualizer.onSeek = ms => this.seek(ms);
+    this.visualizer.onAnalysisReady = () => this.tryAutoPlay();
     this.clipSettings = this.getClipSettings();
 
     document.getElementById("download")?.addEventListener("click", () => {
@@ -135,7 +138,7 @@ class WebAudioRecorderController {
           new YouTubeCapture(
             this.audioContext,
             buffer => this.loadCapturedClip(buffer),
-            () => { this.endPlaying(false); this.drone.silence(); },
+            () => { this.cancelAutoPlay(); this.endPlaying(false); this.drone.silence(); },
           ))
         .catch(e => console.warn("YouTube capture unavailable", e));
     }
@@ -200,12 +203,30 @@ class WebAudioRecorderController {
       return;
     }
     this.stopAddClicks();
+    this.cancelAutoPlay();
     if (this.recording) void this.stopRecording();
     if (this.visualizer.isPlaying()) this.stopPlaying();
   }
 
+  // Auto-plays the new clip, once everything shown for it has been analyzed.
   private autoPlaySoon(): void {
-    setTimeout(() => { if (!isBasicMode()) this.play(); }, 500);
+    if (isBasicMode()) return;
+    this.autoPlayPending = true;
+    this.tryAutoPlay();
+  }
+
+  private tryAutoPlay(): void {
+    clearTimeout(this.autoPlayTimeout);
+    if (!this.autoPlayPending || !this.visualizer.analysisReady()) return;
+    this.autoPlayTimeout = setTimeout(() => {
+      // Something may have been turned on since; onAnalysisReady tries again.
+      if (this.visualizer.analysisReady()) this.play();
+    }, 500);
+  }
+
+  private cancelAutoPlay(): void {
+    this.autoPlayPending = false;
+    clearTimeout(this.autoPlayTimeout);
   }
 
   private setupVideoToggle(): void {
@@ -271,8 +292,8 @@ class WebAudioRecorderController {
     const toggle = document.getElementById(toggleId) as HTMLInputElement | null;
     if (!toggle) return;
     toggle.addEventListener("click", () => {
-      // Defer so the checkbox's own toggle animation isn't blocked by pitch analysis,
-      // which can take noticeable time on an uncached clip/offset.
+      // Defer so the checkbox's own toggle animation isn't blocked by copying a
+      // long clip for the analysis.
       setTimeout(() => {
         if (!this.clip) return;
         try {
@@ -310,6 +331,7 @@ class WebAudioRecorderController {
 
   async record(): Promise<void> {
     this.stopAddClicks();
+    this.cancelAutoPlay();
     this.recording = true;
     if (this.audioContext.state === "suspended") {
       await this.audioContext.resume();
@@ -436,6 +458,7 @@ class WebAudioRecorderController {
   }
 
   play() {
+    this.cancelAutoPlay();
     if (!this.clip?.audioBuffer) {
       console.error("No audio buffer available for playback");
       this.playRecordControls.reset();
@@ -478,6 +501,7 @@ class WebAudioRecorderController {
   // Moves the time bar cursor; during playback, playback restarts from there.
   private seek(ms: number): void {
     if (this.recording || !this.clip) return;
+    this.cancelAutoPlay();
     const wasPlaying = this.visualizer.isPlaying();
     if (wasPlaying) this.endPlaying(false);
     this.visualizer.setCursorMs(ms);

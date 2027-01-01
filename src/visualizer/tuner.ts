@@ -1,63 +1,70 @@
 import { boolSwitchControls } from "../controls";
-import {
-  IntonationPoint,
-  HOP_SIZE,
-  createPitchDetectors,
-  detectPitchTrack,
-  PitchDetector,
-} from "./pitch-track";
+import { IntonationPoint, HOP_SIZE } from "./pitch-track";
+import type { PitchBatch } from "./pitch.worker";
 
 export interface IntonationData {
   sampleRate: number;
-  points: (IntonationPoint | null)[];
+  points: (IntonationPoint | null)[]; // grows from the start while the worker runs
+  done: boolean;
 }
-
-// Analyses slower than this get a console warning. A long recording that is
-// mostly sub-86Hz playing pushes the adaptive low-range pass (see pitch-track.ts)
-// into multi-second territory - bounded and expected, but worth surfacing.
-const PITCH_ANALYSIS_WARN_MS = 2000;
 
 export class Tuner {
   private audioContextSampleRate: number;
-  private detectPitch: PitchDetector;
-  private detectPitchLow: PitchDetector;
+  private worker: Worker | null = null;
 
   public tunerEnabled = boolSwitchControls("tuner-enabled", { initial: false });
   public detectionEnabled = boolSwitchControls("pitch-detection-enabled", { initial: false });
 
   constructor(audioContext: AudioContext) {
     this.audioContextSampleRate = audioContext.sampleRate;
-    const detectors = createPitchDetectors(audioContext.sampleRate);
-    this.detectPitch = detectors.detectPitch;
-    this.detectPitchLow = detectors.detectPitchLow;
   }
 
-  analyze(audioBuffer: AudioBuffer, startSample = 0): IntonationData {
-    // Time between data points = hopSize / sampleRate (seconds), expressed here
-    // as points-per-minute so downstream code can convert back to ms per point.
-    const temporalSampleRate = (60 * this.audioContextSampleRate) / HOP_SIZE;
+  enabled(): boolean {
+    return this.tunerEnabled() || this.detectionEnabled();
+  }
 
+  // Analyzes in a worker. The returned data fills in as results arrive, with
+  // onUpdate called each time. Replaces any analysis still running.
+  analyze(audioBuffer: AudioBuffer, startSample: number, onUpdate: () => void): IntonationData {
+    this.cancel();
     const data: IntonationData = {
-      sampleRate: temporalSampleRate,
+      // Time between data points = hopSize / sampleRate (seconds), expressed here
+      // as points-per-minute so downstream code can convert back to ms per point.
+      sampleRate: (60 * this.audioContextSampleRate) / HOP_SIZE,
       points: [],
+      done: false,
     };
-
-    if (this.tunerEnabled() || this.detectionEnabled()) {
-      const channelData = audioBuffer.getChannelData(0).subarray(startSample);
-      const start = performance.now();
-      data.points = detectPitchTrack(channelData, {
-        sampleRate: this.audioContextSampleRate,
-        detectPitch: this.detectPitch,
-        detectPitchLow: this.detectPitchLow,
-      });
-      const elapsed = performance.now() - start;
-      if (elapsed > PITCH_ANALYSIS_WARN_MS) {
-        console.warn(
-          `Pitch analysis took ${elapsed.toFixed(0)}ms for ${channelData.length} samples`,
-        );
-      }
+    if (typeof Worker === "undefined") {
+      data.done = true;
+      return data;
     }
 
+    const worker = new Worker(new URL("./pitch.worker.ts", import.meta.url), { type: "module" });
+    this.worker = worker;
+    worker.onmessage = (e: MessageEvent<PitchBatch>) => {
+      if (this.worker !== worker) return; // cancelled
+      for (const point of e.data.points) data.points.push(point);
+      if (e.data.done) {
+        data.done = true;
+        this.cancel();
+      }
+      onUpdate();
+    };
+    worker.onerror = e => {
+      if (this.worker !== worker) return;
+      console.error("Pitch analysis failed:", e.message);
+      data.done = true; // keep what arrived
+      this.cancel();
+      onUpdate();
+    };
+    const samples = audioBuffer.getChannelData(0).slice(startSample);
+    worker.postMessage({ samples, sampleRate: this.audioContextSampleRate }, [samples.buffer]);
     return data;
+  }
+
+  // Terminates rather than ignores: a long take can have minutes of work left.
+  cancel(): void {
+    this.worker?.terminate();
+    this.worker = null;
   }
 }

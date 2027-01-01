@@ -167,8 +167,7 @@ export function noteDisplayName(name: string): string {
 
 export interface DetectPitchTrackOptions {
   sampleRate: number;
-  // Detectors are injectable so the Tuner can build them once and reuse them,
-  // and so tests can supply their own. If either is omitted both are built here.
+  // Detectors are injectable so tests can supply their own. If either is omitted both are built here.
   detectPitch?: PitchDetector;
   detectPitchLow?: PitchDetector;
   windowSize?: number;         // default WINDOW_SIZE
@@ -179,31 +178,69 @@ export interface DetectPitchTrackOptions {
 }
 
 /**
- * Analyse `channelData` and return one intonation point per sliding-window
- * position (spacing = hopSize). The primary pass uses a small, fast window; a
- * second adaptive pass re-analyses only the gaps it left with a large window
- * that can resolve the low fundamentals of bass instruments.
+ * Analyse `channelData` and yield one intonation point per sliding-window
+ * position (spacing = hopSize), in order, so a caller can show the start of a
+ * long recording while the rest is still being analysed.
+ *
+ * The primary pass uses a small, fast window. Positions it can't usefully
+ * resolve (see isGap) are re-analysed with a large window that can resolve the
+ * low fundamentals of bass instruments, and are null if that can't place them
+ * either.
  */
-export function detectPitchTrack(
+export function* pitchTrack(
   channelData: Float32Array,
   opts: DetectPitchTrackOptions,
-): (IntonationPoint | null)[] {
+): Generator<IntonationPoint | null> {
   const windowSize = opts.windowSize ?? WINDOW_SIZE;
   const hopSize = opts.hopSize ?? HOP_SIZE;
   const minFrequency = opts.minFrequency ?? MIN_FREQUENCY;
   const maxFrequency = opts.maxFrequency ?? MAX_FREQUENCY;
   const { detectPitch, detectPitchLow } = resolveDetectors(opts);
 
-  // Primary pass - defines the grid; unchanged from the original implementation.
-  const primary = slidingWindow(channelData, windowSize, hopSize, detectPitch);
+  const halfFrame = Math.floor(BIG_ANALYZED_FRAME / 2); // 2048
+  // Advance ~halfFrame samples between big-window evaluations. A low-frequency
+  // estimate barely moves over that span, so evaluating every grid index would
+  // just repeat work. 4 grid indices @ hop 512.
+  const stepIndices = Math.max(1, Math.round(halfFrame / hopSize));
+  const maxStart = Math.max(0, channelData.length - BIG_WINDOW_SIZE);
 
-  // Adaptive low-range refinement - mutates a copy; run boundaries come from `primary`.
-  const freqs = primary.slice();
-  if (opts.adaptiveLowRange !== false) {
-    refineLowRuns(channelData, freqs, primary, hopSize, detectPitchLow);
+  let gapLength = 0;  // consecutive gap positions so far
+  let lastStart = -1; // the big window last evaluated, and what it found
+  let lowFreq: number | null = null;
+
+  // a buffer smaller than one window still gets one (gap) position
+  for (let i = 0; i === 0 || i + windowSize <= channelData.length; i += hopSize) {
+    let freq = i + windowSize <= channelData.length
+      // subarray is a view, not a copy; YIN never mutates its input
+      ? detectPitch(channelData.subarray(i, i + windowSize))
+      : null;
+
+    if (opts.adaptiveLowRange !== false) {
+      if (!isGap(freq)) {
+        gapLength = 0;
+      } else {
+        if (gapLength++ % stepIndices === 0) {
+          // Centre the analysed front frame on sample i, clamped to the buffer.
+          const start = Math.max(0, Math.min(i - halfFrame, maxStart));
+          if (start !== lastStart) { // else identical slice (clamped at a buffer edge)
+            lowFreq = detectLowAt(channelData, start, detectPitchLow);
+            lastStart = start;
+          }
+        }
+        freq = lowFreq;
+      }
+    }
+
+    yield frequencyToIntonationPoint(freq, minFrequency, maxFrequency);
   }
+}
 
-  return freqs.map((f) => frequencyToIntonationPoint(f, minFrequency, maxFrequency));
+/** All of pitchTrack()'s points at once. */
+export function detectPitchTrack(
+  channelData: Float32Array,
+  opts: DetectPitchTrackOptions,
+): (IntonationPoint | null)[] {
+  return [...pitchTrack(channelData, opts)];
 }
 
 function resolveDetectors(opts: DetectPitchTrackOptions): {
@@ -218,25 +255,6 @@ function resolveDetectors(opts: DetectPitchTrackOptions): {
     detectPitch: opts.detectPitch ?? built.detectPitch,
     detectPitchLow: opts.detectPitchLow ?? built.detectPitchLow,
   };
-}
-
-function slidingWindow(
-  data: Float32Array,
-  windowSize: number,
-  hopSize: number,
-  detect: PitchDetector,
-): (number | null)[] {
-  // can't analyse a buffer smaller than one window
-  if (data.length < windowSize) {
-    return [null];
-  }
-
-  const pitches: (number | null)[] = [];
-  for (let i = 0; i + windowSize <= data.length; i += hopSize) {
-    // subarray is a view, not a copy; YIN never mutates its input
-    pitches.push(detect(data.subarray(i, i + windowSize)));
-  }
-  return pitches;
 }
 
 // RMS over the portion of a big-window slice that YIN actually reads.
@@ -255,77 +273,10 @@ function isGap(f: number | null): boolean {
   return f === null || f < MIN_FREQUENCY || f > MAX_FREQUENCY;
 }
 
-/**
- * For every run of positions the fast pass couldn't usefully resolve (see
- * isGap), re-analyse with a large window and write any genuinely-low result back
- * into `freqs`. Positions the big window can't place are set to null; everything
- * outside a gap is left untouched.
- */
-function refineLowRuns(
-  channelData: Float32Array,
-  freqs: (number | null)[],
-  primary: ReadonlyArray<number | null>,
-  hopSize: number,
-  detectLow: PitchDetector,
-): void {
-  const n = primary.length;
-  const halfFrame = Math.floor(BIG_ANALYZED_FRAME / 2); // 2048
-  // Advance ~halfFrame samples between big-window evaluations. A low-frequency
-  // estimate barely moves over that span, so evaluating every grid index would
-  // just repeat work. 4 grid indices @ hop 512.
-  const stepIndices = Math.max(1, Math.round(halfFrame / hopSize));
-  const maxStart = Math.max(0, channelData.length - BIG_WINDOW_SIZE);
-
-  let i = 0;
-  while (i < n) {
-    if (!isGap(primary[i])) {
-      i++;
-      continue;
-    }
-
-    // maximal run of consecutive gap positions: [runStart, runEnd]
-    const runStart = i;
-    let runEnd = i;
-    while (runEnd + 1 < n && isGap(primary[runEnd + 1])) {
-      runEnd++;
-    }
-
-    // A gap holds either null or an out-of-band garbage reading; clear the whole
-    // run up front, then fill back only what the big window can actually place.
-    for (let j = runStart; j <= runEnd; j++) {
-      freqs[j] = null;
-    }
-
-    let lastStart = -1;
-    let lastFreq: number | null = null;
-
-    for (let g = runStart; g <= runEnd; g += stepIndices) {
-      // Centre the analysed front frame on sample g*hopSize, clamped to the buffer.
-      const evalSample = g * hopSize;
-      const start = Math.max(0, Math.min(evalSample - halfFrame, maxStart));
-
-      let f: number | null;
-      if (start === lastStart) {
-        f = lastFreq; // identical slice (clamped at a buffer edge) - reuse
-      } else {
-        const slice = channelData.subarray(start, start + BIG_WINDOW_SIZE);
-        f =
-          slice.length >= BIG_MIN_INPUT && frameRms(slice) >= PITCH_MIN_RMS
-            ? detectLow(slice)
-            : null;
-        lastStart = start;
-        lastFreq = f;
-      }
-
-      if (f !== null && f >= LOW_ACCEPT_MIN_HZ && f <= LOW_ACCEPT_MAX_HZ) {
-        // forward-fill only the indices this evaluation covers, never past runEnd
-        const fillEnd = Math.min(runEnd, g + stepIndices - 1);
-        for (let j = g; j <= fillEnd; j++) {
-          freqs[j] = f;
-        }
-      }
-    }
-
-    i = runEnd + 1;
-  }
+// The big window's pitch at `start`, or null unless it's a genuinely low note.
+function detectLowAt(channelData: Float32Array, start: number, detectLow: PitchDetector): number | null {
+  const slice = channelData.subarray(start, start + BIG_WINDOW_SIZE);
+  if (slice.length < BIG_MIN_INPUT || frameRms(slice) < PITCH_MIN_RMS) return null;
+  const f = detectLow(slice);
+  return f !== null && f >= LOW_ACCEPT_MIN_HZ && f <= LOW_ACCEPT_MAX_HZ ? f : null;
 }

@@ -365,3 +365,97 @@ describe("pitch colors behind the spectrogram", () => {
     });
   });
 });
+
+describe("background analysis", () => {
+  let workers: any[];
+
+  beforeEach(() => {
+    workers = [];
+    vi.stubGlobal("Worker", class {
+      terminated = false;
+      postMessage = vi.fn();
+      constructor(public url: URL) { workers.push(this); }
+      terminate() { this.terminated = true; }
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function setup(pitch = true) {
+    const v = new Visualizer(new FakeAudioContext() as unknown as AudioContext) as any;
+    v.tuner.detectionEnabled = () => pitch;
+    v.onAnalysisReady = vi.fn();
+    return v;
+  }
+  const point = { frequency: 440, note: 440, name: "A4", cents: 0 };
+  const batch = (w: any, done: boolean) => w.onmessage({ data: { points: [point, null], done } });
+
+  test("pitches show as they arrive, and only the last batch makes it ready", () => {
+    const v = setup();
+    v.drawVisualization(fakeClip(), 0);
+    expect(v.loudnessData.length).toBeGreaterThan(0);
+    expect(v.analysisReady()).toBe(false);
+    const draw = vi.spyOn(v, "draw");
+    batch(workers[0], false);
+    expect(v.intonationData.points).toEqual([point, null]);
+    expect(draw).toHaveBeenCalledTimes(1);
+    expect(v.onAnalysisReady).not.toHaveBeenCalled();
+    batch(workers[0], true);
+    expect(v.intonationData.points).toHaveLength(4);
+    expect(v.analysisReady()).toBe(true);
+    expect(v.onAnalysisReady).toHaveBeenCalledTimes(1);
+  });
+
+  test("nothing turned on is ready at once, without a worker", () => {
+    const v = setup(false);
+    v.drawVisualization(fakeClip(), 0);
+    expect(workers).toHaveLength(0);
+    expect(v.analysisReady()).toBe(true);
+  });
+
+  test("a new clip stops the old one's analysis and ignores its late results", () => {
+    const v = setup();
+    v.drawVisualization(fakeClip(), 0);
+    v.drawVisualization(fakeClip(), 0);
+    expect(workers[0].terminated).toBe(true);
+    batch(workers[0], true);
+    expect(v.intonationData.points).toEqual([]);
+    expect(v.analysisReady()).toBe(false);
+  });
+
+  test("turning pitch off stops waiting; turning it back on picks up the same analysis", () => {
+    const v = setup();
+    const clip = fakeClip();
+    v.drawVisualization(clip, 0);
+    v.tuner.detectionEnabled = () => false;
+    v.refreshIntonation(clip, 0);
+    expect(v.onAnalysisReady).toHaveBeenCalledTimes(1);
+    v.tuner.detectionEnabled = () => true;
+    v.refreshIntonation(clip, 0);
+    expect(v.analysisReady()).toBe(false);
+    expect(workers).toHaveLength(1);
+  });
+
+  test("a failed analysis counts as finished", () => {
+    const v = setup();
+    v.setType("spectrogram");
+    v.drawVisualization(fakeClip(), 0);
+    const [pitch, spectrogram] = workers;
+    pitch.onerror({ message: "boom" });
+    expect(v.analysisReady()).toBe(false); // the spectrogram is still going
+    spectrogram.onerror({ message: "boom" });
+    expect(v.analysisReady()).toBe(true);
+    expect(v.onAnalysisReady).toHaveBeenCalled();
+  });
+
+  test("hiding the visualization stops waiting", () => {
+    const v = setup();
+    v.drawVisualization(fakeClip(), 0);
+    v.setType("none");
+    expect(v.onAnalysisReady).toHaveBeenCalledTimes(1);
+  });
+});

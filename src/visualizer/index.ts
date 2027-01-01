@@ -207,12 +207,15 @@ export default class Visualizer {
   private spectrogram: {
     clip: Clip;
     offsetSamples: number;
-    result: SpectrogramResult | null; // null while the worker is busy
+    result: SpectrogramResult | null; // null while the worker is busy, or if it failed
+    done: boolean;
     loBin: number; // trimmed row range, inclusive
     hiBin: number;
   } | null = null;
   private spectrogramImage: { key: string; image: HTMLCanvasElement } | null = null;
   private static readonly SPECTROGRAM_LUT = buildSpectrogramLut();
+  // Called when analysisReady() may have become true.
+  onAnalysisReady: (() => void) | null = null;
   private statsDiv = document.getElementById('visualization-stats') as HTMLElement;
 
   // Hover tooltip naming the detected note under the cursor
@@ -265,6 +268,19 @@ export default class Visualizer {
     document.getElementById('visualization')?.classList.toggle('show', type !== 'none');
     if (type === 'spectrogram') this.ensureSpectrogram();
     this.draw();
+    this.notifyIfReady();
+  }
+
+  // Whether everything being shown for the clip has been analyzed. What's turned
+  // off or hidden doesn't count, and a failed analysis counts as finished.
+  analysisReady(): boolean {
+    if (this.type === 'none') return true;
+    if (this.tuner.enabled() && this.intonationData?.done === false) return false;
+    return this.type !== 'spectrogram' || this.spectrogram?.done !== false;
+  }
+
+  private notifyIfReady(): void {
+    if (this.analysisReady()) this.onAnalysisReady?.();
   }
 
   private setupCanvas(): void {
@@ -705,20 +721,26 @@ export default class Visualizer {
     const offsetSamples = Math.floor((offsetMs / 1000) * clip.audioBuffer.sampleRate);
     this.intonationData = this.computeIntonationData(clip, offsetSamples);
     this.draw();
+    this.notifyIfReady();
   }
 
-  // The YIN sliding-window analysis is expensive, so once it's been run for a given
-  // clip/offset (with the tuner or pitch-detection toggle on), cache the result. This
-  // lets toggling the tuner off and back on reuse the data instead of re-deriving it.
-  private computeIntonationData(clip: Clip, offsetSamples: number): IntonationData {
+  // The YIN sliding-window analysis is expensive, so once it's been started for a given
+  // clip/offset (with the tuner or pitch-detection toggle on), cache its data, which fills
+  // in as the analysis runs. This lets toggling the tuner off and back on reuse the data
+  // instead of re-deriving it.
+  private computeIntonationData(clip: Clip, offsetSamples: number): IntonationData | null {
     if (this.intonationCache?.clip === clip && this.intonationCache.offsetSamples === offsetSamples) {
       return this.intonationCache.data;
     }
 
-    const data = this.tuner.analyze(clip.audioBuffer, offsetSamples);
-    if (this.tuner.tunerEnabled() || this.tuner.detectionEnabled()) {
-      this.intonationCache = { clip, offsetSamples, data };
-    }
+    this.tuner.cancel(); // still on an old clip/offset
+    this.intonationCache = null;
+    if (!this.tuner.enabled()) return null;
+    const data = this.tuner.analyze(clip.audioBuffer, offsetSamples, () => {
+      this.draw();
+      if (data.done) this.notifyIfReady();
+    });
+    this.intonationCache = { clip, offsetSamples, data };
     return data;
   }
 
@@ -737,6 +759,14 @@ export default class Visualizer {
         if (e.data.id !== this.spectrogramRequestId || !this.spectrogram) return;
         this.setSpectrogramResult(e.data.result);
         this.draw();
+        this.notifyIfReady();
+      };
+      this.spectrogramWorker.onerror = e => {
+        console.error('Spectrogram failed:', e.message);
+        this.spectrogramWorker?.terminate();
+        this.spectrogramWorker = null;
+        if (this.spectrogram) this.spectrogram.done = true;
+        this.notifyIfReady();
       };
     }
 
@@ -744,7 +774,7 @@ export default class Visualizer {
     // Hop must be a multiple of 64 so every octave's decimated hop stays whole.
     const hop = Math.max(64, Math.round((SPECTROGRAM_HOP_MS / 1000) * sampleRate / 64) * 64);
     const samples = clip.audioBuffer.getChannelData(0).slice(offsetSamples);
-    this.spectrogram = { clip, offsetSamples, result: null, loBin: 0, hiBin: SPECTROGRAM_BINS - 1 };
+    this.spectrogram = { clip, offsetSamples, result: null, done: false, loBin: 0, hiBin: SPECTROGRAM_BINS - 1 };
     this.spectrogramImage = null;
     this.spectrogramWorker.postMessage(
       { id: ++this.spectrogramRequestId, samples, sampleRate, hop },
@@ -767,6 +797,7 @@ export default class Visualizer {
     while (lo < hi && rowMax[lo] < SPECTROGRAM_TRIM_DB) lo++;
     while (hi > lo && rowMax[hi] < SPECTROGRAM_TRIM_DB) hi--;
     this.spectrogram.result = result;
+    this.spectrogram.done = true;
     this.spectrogram.loBin = Math.max(0, lo - SPECTROGRAM_TRIM_PAD_BINS);
     this.spectrogram.hiBin = Math.min(bins - 1, hi + SPECTROGRAM_TRIM_PAD_BINS);
     this.spectrogramImage = null;
@@ -914,6 +945,7 @@ export default class Visualizer {
 
   clear(): void {
     this.loudnessData = [];
+    this.tuner.cancel();
     this.intonationData = null;
     this.intonationCache = null;
     this.currentClip = null;
