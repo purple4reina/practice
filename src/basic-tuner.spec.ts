@@ -139,11 +139,19 @@ test("the dial points up in tune, left when flat, and fades when quiet", () => {
   expect(needle().classList.contains("tuner-idle")).toBe(true);
 });
 
+// Shows a 440Hz note whose four octaves are each this far out of tune.
+function play(strobe: TunerStrobe, cents: number[]): void {
+  const hz = cents.map((c, i) => 440 * 2 ** i * 2 ** (c / 1200));
+  const samples = Float32Array.from({ length: 4096 }, (_, i) =>
+    0.1 * hz.reduce((sum, f) => sum + Math.sin(2 * Math.PI * f * i / 44100), 0));
+  strobe.show(frequencyToIntonationPoint(hz[0]), samples, 44100);
+}
+
 // How far each row of stripes moves in 100ms, in SVG units. Short enough not to wrap.
-function rowDrifts(strobe: TunerStrobe, cents: number): number[] {
+function rowDrifts(strobe: TunerStrobe, cents: number | number[]): number[] {
   const xs = () => [...document.querySelectorAll(".tuner-row")]
     .map(row => parseFloat(row.getAttribute("transform")!.slice("translate(".length)));
-  strobe.show(frequencyToIntonationPoint(440 * 2 ** (cents / 1200)));
+  play(strobe, Array.isArray(cents) ? cents : [cents, cents, cents, cents]);
   const before = xs();
   vi.advanceTimersByTime(100);
   return xs().map((x, i) => x - before[i])
@@ -156,7 +164,7 @@ const drift = (strobe: TunerStrobe, cents: number) => rowDrifts(strobe, cents)[0
 
 test("the strobe stands still in tune, drifts left when flat and right when sharp, faster when further off", () => {
   const strobe = new TunerStrobe(document.getElementById("basic-tuner-view")!);
-  expect(drift(strobe, 0)).toBeCloseTo(0);
+  expect(drift(strobe, 0)).toBeCloseTo(0, 1);
   expect(drift(strobe, 10)).toBeGreaterThan(0);
   expect(drift(strobe, 20)).toBeGreaterThan(1.5 * drift(strobe, 10));
   expect(drift(strobe, -10)).toBeLessThan(0);
@@ -168,11 +176,20 @@ test("each row of the strobe drifts twice as fast as the one before, and all sta
   for (const cents of [-3, 3]) {
     const [first, second, third, fourth] = rowDrifts(strobe, cents);
     expect(Math.sign(first)).toBe(Math.sign(cents));
-    expect(second / first).toBeCloseTo(2);
-    expect(third / first).toBeCloseTo(4);
-    expect(fourth / first).toBeCloseTo(8);
+    expect(second / first).toBeCloseTo(2, 0);
+    expect(third / first).toBeCloseTo(4, 0);
+    expect(fourth / first).toBeCloseTo(8, 0);
   }
-  for (const moved of rowDrifts(strobe, 0)) expect(moved).toBeCloseTo(0);
+  for (const moved of rowDrifts(strobe, 0)) expect(moved).toBeCloseTo(0, 1);
+});
+
+test("each row of the strobe follows its own octave", () => {
+  const strobe = new TunerStrobe(document.getElementById("basic-tuner-view")!);
+  const [first, second, third, fourth] = rowDrifts(strobe, [0, 6, -4, 3]);
+  expect(first).toBeCloseTo(0, 1);
+  expect(second).toBeGreaterThan(0.5);
+  expect(third).toBeLessThan(-0.5);
+  expect(fourth).toBeGreaterThan(0.5);
 });
 
 test("each row's stripes are half as wide as the row's above", () => {
@@ -198,7 +215,7 @@ test("the strobe fades and stops when quiet, and stops for good once replaced", 
   const strobe = new TunerStrobe(parent);
   expect(vi.getTimerCount()).toBe(0);
   drift(strobe, 20);
-  strobe.show(null);
+  strobe.show(null, new Float32Array(0), 44100);
   expect(document.querySelector(".tuner-stripes")!.classList.contains("tuner-idle")).toBe(true);
   expect(note()).toBe("");
   vi.advanceTimersByTime(100);

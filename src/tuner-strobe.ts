@@ -1,9 +1,10 @@
 import { IN_TUNE_CENTS } from "./tuner-dial";
+import { Octave, measureOctaves } from "./octaves";
 import { IntonationPoint } from "./visualizer/pitch-track";
 
 export const STROBE_PERIOD = 60;  // from one stripe to the next, in the first row
 
-// Each row stands for an octave above the one before, where the same error is twice
+// Each row listens to the octave above the one before, where the same error is twice
 // as many Hz, so it drifts twice as fast. Its stripes are half as wide,
 // like the rings of a mechanical strobe's disc.
 const ROW_SCALES = [1, 2, 4, 8];
@@ -37,13 +38,15 @@ function row(scale: number, index: number): string {
 
 // Stripes that stand still in tune, and drift left when flat and right when sharp,
 // faster the further off. A given error drifts at the same speed on every note,
-// unlike on a mechanical strobe, where low notes drift slower.
+// unlike on a mechanical strobe, where low notes drift slower. Each row follows its
+// own octave of the sound, so they can disagree, and a row fades if its octave isn't
+// there. Many clarinet notes have little of the second row's.
 export default class TunerStrobe {
   private stripes: SVGElement;
   private rows: SVGElement[];
   private note: SVGElement;
-  private cents: number | null = null;
-  private offset = 0;  // of the first row
+  private octaves: (Octave | null)[] | null = null;  // null with no note
+  private offsets = ROW_SCALES.map(() => 0);
   private lastFrame = 0;
   private running = false;
 
@@ -60,12 +63,12 @@ export default class TunerStrobe {
     this.stripes = parent.querySelector(".tuner-stripes")!;
     this.rows = [...parent.querySelectorAll<SVGElement>(".tuner-row")];
     this.note = parent.querySelector(".tuner-note")!;
-    this.show(null);
+    this.show(null, new Float32Array(0), 0);
   }
 
   // With no note, the stripes fade, since standing still alone would claim "in tune".
-  show(point: IntonationPoint | null): void {
-    this.cents = point?.cents ?? null;
+  show(point: IntonationPoint | null, samples: Float32Array, sampleRate: number): void {
+    this.octaves = point && measureOctaves(samples, sampleRate, point, ROW_SCALES);
     this.stripes.classList.toggle("tuner-idle", point === null);
     this.note.textContent = point?.name ?? "";
     this.note.classList.toggle("tuner-in-tune", point !== null && Math.abs(point.cents) <= IN_TUNE_CENTS);
@@ -78,18 +81,21 @@ export default class TunerStrobe {
 
   private frame = (): void => {
     // Not connected: another tuner type took this one's place.
-    if (this.cents === null || !this.stripes.isConnected) {
+    if (!this.octaves || !this.stripes.isConnected) {
       this.running = false;
       return;
     }
     const now = performance.now();
-    const cents = this.cents;
-    const moved = this.offset + cents * SPEED_PER_CENT * (now - this.lastFrame) / 1000;
+    const seconds = (now - this.lastFrame) / 1000;
     this.lastFrame = now;
-    this.offset = ((moved % STROBE_PERIOD) + STROBE_PERIOD) % STROBE_PERIOD;
-    this.rows.forEach((row, i) => {
-      row.setAttribute("transform", `translate(${(this.offset * ROW_SCALES[i]) % (STROBE_PERIOD / ROW_SCALES[i])})`);
-      row.style.opacity = String(rowOpacity(cents, ROW_SCALES[i]));
+    this.octaves.forEach((octave, i) => {
+      const scale = ROW_SCALES[i];
+      const period = STROBE_PERIOD / scale;
+      this.rows[i].style.opacity = String(octave ? octave.strength * rowOpacity(octave.cents, scale) : 0);
+      if (!octave) return;
+      const moved = this.offsets[i] + octave.cents * SPEED_PER_CENT * scale * seconds;
+      this.offsets[i] = ((moved % period) + period) % period;
+      this.rows[i].setAttribute("transform", `translate(${this.offsets[i]})`);
     });
     requestAnimationFrame(this.frame);
   };

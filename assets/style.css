@@ -72,6 +72,9 @@ body:not(.basic-mode) .basic-only {
     fill: rgba(33, 37, 41, 0.6);  /* see-through, to show the card's tint */
     transition: opacity 0.3s;
   }
+  .tuner-row {
+    transition: opacity 0.1s;
+  }
   .tuner-window {
     fill: none;
     stroke: rgba(33, 37, 41, 0.2);

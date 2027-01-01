@@ -23,7 +23,7 @@ export function tint(point: IntonationPoint | null): string {
 }
 
 interface TunerView {
-  show(point: IntonationPoint | null): void;
+  show(point: IntonationPoint | null, samples: Float32Array, sampleRate: number): void;
 }
 
 const TYPES: Record<string, new (parent: HTMLElement) => TunerView> = {
@@ -75,8 +75,8 @@ export default class BasicTuner {
     this.view = new TYPES[this.typeSelect.value](this.viewParent);
   }
 
-  private show(point: IntonationPoint | null): void {
-    this.view.show(point);
+  private show(point: IntonationPoint | null, samples: Float32Array): void {
+    this.view.show(point, samples, this.audioContext.sampleRate);
     this.panel.style.backgroundColor = tint(point);
   }
 
@@ -111,14 +111,14 @@ export default class BasicTuner {
       const track = livePitchTracker(this.audioContext.sampleRate);
       const timer = setInterval(() => {
         analyser.getFloatTimeDomainData(samples);
-        this.show(track(newest));
+        this.show(track(newest), samples);
       }, POLL_MS);
 
       cleanup = () => {
         clearInterval(timer);
         source.disconnect();
         release();
-        this.show(null);
+        this.show(null, samples);
       };
     };
 
