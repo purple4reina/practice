@@ -190,8 +190,8 @@ describe("inserting with a +", () => {
   test("copies the curve of an Accelerando", () => {
     load([START, accelerandoParam("cosine"), RECORD, STOP, DONE]);
     insert(blockEls()[1], "below", "accelerando");
-    const curves = [...document.querySelectorAll<HTMLSelectElement>("#blocks .block-accelerando select")];
-    expect(curves.map(c => c.value)).toEqual(["cosine", "cosine"]);
+    const curves = [...document.querySelectorAll("#blocks .accel-kind .dropdown-toggle")];
+    expect(curves.map(c => c.textContent)).toEqual(["Cosine", "Cosine"]);
   });
 
   test("offers the same blocks as Add Block", () => {
