@@ -276,6 +276,29 @@ test.each([
   resetDom();
   QueryParams.replace(new URLSearchParams([["record", ""], [type, encodeURIComponent(query)]]));
   const manager = new BlockManager();
-  const block = manager["blocks"].find(b => (b.constructor as any).type === type)!;
+  const block = manager["blocks"].find(b => b.type === type)!;
   expect(block.queryString()).toBe(expected);
+});
+
+describe("block types", () => {
+  test("every type in a URL makes a block of that type", () => {
+    const types = [
+      "start", "metronome", "pattern", "subdivision", "section", "beats", "measures", "duration",
+      "record", "pause", "clicks", "accelerando", "midi", "stop", "done",
+    ];
+    const manager = load(types.map(type => [type, ""]));
+    expect(manager["blocks"].map(b => b.type)).toEqual(types);
+    for (const type of types) expect(countBlocks(type), type).toBe(1);
+  });
+
+  // "constructor" is a key every plain object has, so a careless lookup finds it.
+  test.each(["bogus", "constructor", ""])("the unknown type %j makes no block and stays in the URL", async (type) => {
+    const manager = load([...TAKE, [type, "x"]]);
+    const before = [...manager["blocks"]];
+    manager.newBlock(type);
+    expect(manager["blocks"]).toEqual(before);
+    expect(document.querySelectorAll("#blocks > .block-element")).toHaveLength(TAKE.length);
+    await urlRewritten();
+    expect(countInUrl(type)).toBe(1);
+  });
 });

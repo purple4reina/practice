@@ -14,7 +14,7 @@ import StartRecordingBlock from "./start-recording-block";
 import StopBlock from "./stop-block";
 import StopRecordingBlock from "./stop-recording-block";
 import SubdivisionBlock from "./subdivision-block";
-import { Block, IBlock, parseBlockOpts } from "./block";
+import { IBlock, parseBlockOpts } from "./block";
 import { ClickState, Click } from "./clicks";
 import { sleep } from "../utils";
 
@@ -22,6 +22,32 @@ import { sleep } from "../utils";
 // always this long, whatever the tempo, and it is audible - so a MIDI note that
 // lands on it sounds for exactly this long, whatever its written value.
 const END_MARKER_MS = 350;
+
+interface BlockClass {
+  readonly type: string;
+  new (parent: HTMLElement, opts: any): IBlock;
+}
+
+// Every block there is. To add one, list it here and in the Add Block menu in index.html.
+const BLOCK_CLASSES: BlockClass[] = [
+  AccelerandoBlock,
+  BeatsBlock,
+  CustomClicksBlock,
+  DurationBlock,
+  MeasuresBlock,
+  MetronomeBlock,
+  MidiBlock,
+  PatternBlock,
+  PauseBlock,
+  SectionBlock,
+  StartBlock,
+  StartRecordingBlock,
+  StopBlock,
+  StopRecordingBlock,
+  SubdivisionBlock,
+];
+
+const CLASS_BY_TYPE = new Map(BLOCK_CLASSES.map(BlockType => [BlockType.type, BlockType]));
 
 const ONE_EACH = [StartBlock.type, StartRecordingBlock.type, StopRecordingBlock.type, StopBlock.type];
 
@@ -37,24 +63,6 @@ export default class BlockManager {
 
   private addButton = document.getElementById("add-block") as HTMLElement;
   private blockDiv = document.getElementById("blocks") as HTMLElement;
-
-  private blockTypes = [
-    AccelerandoBlock.type,
-    BeatsBlock.type,
-    CustomClicksBlock.type,
-    DurationBlock.type,
-    MeasuresBlock.type,
-    MetronomeBlock.type,
-    MidiBlock.type,
-    PatternBlock.type,
-    PauseBlock.type,
-    SectionBlock.type,
-    StartBlock.type,
-    StartRecordingBlock.type,
-    StopBlock.type,
-    StopRecordingBlock.type,
-    SubdivisionBlock.type,
-  ];
 
   constructor() {
     // query param listeners
@@ -76,7 +84,7 @@ export default class BlockManager {
     if (QueryParams.has("record")) {
       const blockConfigs: [string, { [key: string]: string }][] = [];
       for (const [key, value] of QueryParams.getAll()) {
-        if (!this.blockTypes.includes(key)) continue;
+        if (!CLASS_BY_TYPE.has(key)) continue;
         blockConfigs.push([key, parseBlockOpts(value)]);
       }
       if (!blockConfigs.some(([key, _]) => key == "start")) {
@@ -115,62 +123,15 @@ export default class BlockManager {
   }
 
   newBlock(type: string, opts={}, index=this.blocks.length) {
+    const BlockType = CLASS_BY_TYPE.get(type);
+    if (!BlockType) return;
     // Start, Start Recording, Stop Recording and Stop appear once; the first wins.
-    if (ONE_EACH.includes(type) && this.blocks.some(b => (<typeof Block> b.constructor).type == type)) {
+    if (ONE_EACH.includes(type) && this.blocks.some(b => b.type == type)) {
       return;
     }
     // copy a block of the same type then overwrite with given opts
     opts = { ...this.getOptsToCopy(type, index), ...opts, index };
-    let block: IBlock;
-    switch (type) {
-      case AccelerandoBlock.type:
-        block = new AccelerandoBlock(this.blockDiv, opts);
-        break;
-      case BeatsBlock.type:
-        block = new BeatsBlock(this.blockDiv, opts);
-        break;
-      case CustomClicksBlock.type:
-        block = new CustomClicksBlock(this.blockDiv, opts);
-        break;
-      case DurationBlock.type:
-        block = new DurationBlock(this.blockDiv, opts);
-        break;
-      case MeasuresBlock.type:
-        block = new MeasuresBlock(this.blockDiv, opts);
-        break;
-      case MetronomeBlock.type:
-        block = new MetronomeBlock(this.blockDiv, opts);
-        break;
-      case MidiBlock.type:
-        block = new MidiBlock(this.blockDiv, opts);
-        break;
-      case PatternBlock.type:
-        block = new PatternBlock(this.blockDiv, opts);
-        break;
-      case PauseBlock.type:
-        block = new PauseBlock(this.blockDiv, opts);
-        break;
-      case SectionBlock.type:
-        block = new SectionBlock(this.blockDiv, opts);
-        break;
-      case StartBlock.type:
-        block = new StartBlock(this.blockDiv, opts);
-        break;
-      case StartRecordingBlock.type:
-        block = new StartRecordingBlock(this.blockDiv, opts);
-        break;
-      case StopBlock.type:
-        block = new StopBlock(this.blockDiv, opts);
-        break;
-      case StopRecordingBlock.type:
-        block = new StopRecordingBlock(this.blockDiv, opts);
-        break;
-      case SubdivisionBlock.type:
-        block = new SubdivisionBlock(this.blockDiv, opts);
-        break;
-      default:
-        return;
-    }
+    const block = new BlockType(this.blockDiv, opts);
     if (this.initialized) {
       block.highlight();
     }
@@ -211,7 +172,7 @@ export default class BlockManager {
   // The settings a new block at `index` starts with: those of the nearest block
   // of its type above, else of the nearest one below, else none (the defaults).
   private getOptsToCopy(type: string, index: number): any {
-    const isType = (b: IBlock) => (<typeof Block> b.constructor).type == type;
+    const isType = (b: IBlock) => b.type == type;
     const block = this.blocks.slice(0, index).reverse().find(isType)
       ?? this.blocks.slice(index).find(isType);
     return block?.getOpts() ?? {};
@@ -261,7 +222,7 @@ export default class BlockManager {
   }
 
   public blocksOfType(type: string): IBlock[] {
-    return this.blocks.filter(b => (<typeof Block> b.constructor).type == type);
+    return this.blocks.filter(b => b.type == type);
   }
 
   // Where `block`'s first click is heard in playback: ms after the first
@@ -321,12 +282,11 @@ export default class BlockManager {
   private updateQueryParams() {
     const params = new URLSearchParams();
     [...this.blocks].forEach(block => {
-      const type = (<typeof Block> block.constructor).type;
       const param = encodeURIComponent(block.queryString());
-      params.append(type, param);
+      params.append(block.type, param);
     });
     for (const [key, value] of QueryParams.getAll()) {
-      if (!this.blockTypes.includes(key)) {
+      if (!CLASS_BY_TYPE.has(key)) {
         params.append(key, value);
       }
     }

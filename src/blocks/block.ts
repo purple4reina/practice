@@ -3,6 +3,7 @@ import { randomId } from "../utils";
 
 export interface IBlock {
   readonly id: string;
+  readonly type: string;
   readonly removable: boolean;
   remove(block: IBlock): void;
   moveUp(block: IBlock): void;
@@ -48,9 +49,11 @@ export abstract class Block implements IBlock {
     this.remove = this.moveUp = this.moveDown = function(block: IBlock): void {};
   }
 
-  protected newBlockDiv(parent: HTMLElement, index: number, opts: any): HTMLElement {
-    const type = (<typeof Block> this.constructor).type;
+  get type(): string {
+    return (<typeof Block> this.constructor).type;
+  }
 
+  protected newBlockDiv(parent: HTMLElement, index: number, opts: any): HTMLElement {
     const envelope = document.createElement("div");
     if (index >= parent.children.length) {
       parent.appendChild(envelope);
@@ -61,7 +64,7 @@ export abstract class Block implements IBlock {
     envelope.classList.add("container");
     envelope.classList.add("row");
     envelope.classList.add("block-element");
-    envelope.classList.add(`block-${type}`);
+    envelope.classList.add(`block-${this.type}`);
     envelope.setAttribute("id", this.id);
     let highlightTimeout = 0;
     this.highlight = () => {
