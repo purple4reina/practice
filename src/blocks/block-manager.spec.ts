@@ -5,7 +5,7 @@ import { describe, expect, test } from "vitest";
 import BlockManager from "./index";
 import QueryParams from "../query-params";
 import { resetDom } from "../test-support/dom";
-import { START, RECORD, STOP, DONE, metronomeParam, beatsParam, pauseParam } from "../test-support/scenario";
+import { START, RECORD, STOP, DONE, accelerandoParam, metronomeParam, beatsParam, pauseParam } from "../test-support/scenario";
 
 type Params = [string, string][];
 
@@ -157,6 +157,13 @@ describe("inserting with a +", () => {
     expect(bpm(blockEls()[0])).toBe("70");
     insert(blockEls()[0], "above", "pause");
     expect(bpm(blockEls()[0])).toBe("0");
+  });
+
+  test("copies the curve of an Accelerando", () => {
+    load([START, accelerandoParam("cosine"), RECORD, STOP, DONE]);
+    insert(blockEls()[1], "below", "accelerando");
+    const curves = [...document.querySelectorAll<HTMLSelectElement>("#blocks .block-accelerando select")];
+    expect(curves.map(c => c.value)).toEqual(["cosine", "cosine"]);
   });
 
   test("offers the same blocks as Add Block", () => {

@@ -36,6 +36,10 @@ export default class AccelerandoBlock extends Block {
     state.accel.start(this.kind());
   }
 
+  getOpts(): any {
+    return { kind: this.kind() };
+  }
+
   queryString(): string {
     return `kind:${this.kind()}`;
   }
