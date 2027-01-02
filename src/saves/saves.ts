@@ -2,6 +2,7 @@ import { LocalStorageSavesStore, newSaveRecord } from "./saves-store";
 import type { CloudSession } from "./saves-store";
 import { compareRecords, syncSaves, tombstone } from "./saves-merge";
 import type { SaveRecord } from "./saves-merge";
+import { setTooltipText } from "../bootstrap";
 
 const SIGNED_OUT_TIP = "Sign in to sync saves across devices.";
 
@@ -104,21 +105,9 @@ export default class Saves {
   // out the row shows the Google button, signed in it shows a sign-out button.
   private renderSyncStatus(tip: string) {
     const signedIn = this.session !== null;
-    this.setSyncTip(tip);
+    setTooltipText(this.syncInfo, tip);
     this.signOutButton.hidden = !signedIn;
     this.signInDiv.hidden = signedIn;
-  }
-
-  // Bootstrap moved the icon's title into its own tooltip at startup (main.ts),
-  // so the text must be changed through its API. Without Bootstrap (e.g. the
-  // CDN failed to load) fall back to a plain title attribute.
-  private setSyncTip(text: string) {
-    const tooltip = (window as any).bootstrap?.Tooltip?.getInstance(this.syncInfo);
-    if (tooltip) {
-      tooltip.setContent({ ".tooltip-inner": text });
-    } else {
-      this.syncInfo.setAttribute("title", text);
-    }
   }
 
   private isDeletingOn(): boolean {

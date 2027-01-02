@@ -1,8 +1,8 @@
 import {
   formatTime, freshMarks, parseTime, parseYouTubeId, TimeMark, trimToRange, videoTimeAtSampleZero,
 } from "./capture-math";
+import { createModal, hideSideMenu } from "../bootstrap";
 
-declare const bootstrap: any;
 declare const YT: any;
 
 // Capture starts this long before Start so the trim can find Start exactly.
@@ -43,7 +43,7 @@ const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as
 // this tab's audio from Start to Stop and hands it back as an AudioBuffer.
 export default class YouTubeCapture {
   private modalEl = el<HTMLElement>("youtube-capture-modal");
-  private modal = new bootstrap.Modal(this.modalEl);
+  private modal = createModal(this.modalEl);
   private urlInput = el<HTMLInputElement>("youtube-capture-url");
   private startInput = el<HTMLInputElement>("youtube-capture-start");
   private stopInput = el<HTMLInputElement>("youtube-capture-stop");
@@ -70,7 +70,7 @@ export default class YouTubeCapture {
     const open = el<HTMLButtonElement>("youtube-capture-open");
     open.hidden = false;
     open.addEventListener("click", () => {
-      bootstrap.Offcanvas.getInstance(el("offcanvasRight"))?.hide();
+      hideSideMenu(el("offcanvasRight"));
       this.modal.show();
     });
 

@@ -76,6 +76,7 @@ src/
 ├── video-player.ts          # Video playback synchronized with audio
 ├── latency.ts               # Latency compensator (audio + video)
 ├── query-params.ts          # Reads and writes the session in the URL
+├── bootstrap.ts             # The only user of Bootstrap's JavaScript: tooltips, modal, side menu
 ├── cookies.ts               # Cookie storage, for per-machine settings such as latency
 ├── login.ts                 # Google Sign-In integration
 ├── monitoring.ts            # Datadog RUM initialization

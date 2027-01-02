@@ -1,5 +1,6 @@
 import { Click, ClickState } from "./clicks";
 import { controlIcon } from "./html";
+import { addTooltip } from "../bootstrap";
 import { randomId } from "../utils";
 
 interface GearMenu {
@@ -181,13 +182,7 @@ export abstract class Block implements IBlock {
     icon.classList.add("bi", "bi-info-circle", "bi-tiny", "info-icon");
     icon.tabIndex = 0;
     icon.setAttribute("title", info);
-    const touch = document.body.classList.contains("touch-mode");
-    (window as any).bootstrap?.Tooltip && new (window as any).bootstrap.Tooltip(icon, {
-      trigger: touch ? "click" : "hover focus",
-      placement: "right",
-      container: "body",
-      delay: { show: touch ? 0 : 500, hide: 0 },
-    });
+    addTooltip(icon, 500);
   }
 
   private addGearMenu(controls: HTMLElement, menu: GearMenu): void {

@@ -2,6 +2,7 @@ import { Block, BlockSettings } from "./block";
 import { ClickState, emitClick } from "./clicks";
 import { decodeClicksText, encodeClicksText, insertClickAt, parseCustomClicks } from "./custom-clicks";
 import { controlIcon, keepSpaceKey } from "./html";
+import { showNotice } from "../bootstrap";
 
 export default class CustomClicksBlock extends Block {
   static readonly type = "clicks";
@@ -70,11 +71,7 @@ export default class CustomClicksBlock extends Block {
 
   // A short message from the add-mode icon, such as why add mode can't start.
   showNotice(message: string): void {
-    const Tooltip = (window as any).bootstrap?.Tooltip;
-    if (!Tooltip) return;
-    const tip = new Tooltip(this.addIcon, { title: message, trigger: "manual", placement: "left" });
-    tip.show();
-    setTimeout(() => tip.dispose(), 2500);
+    showNotice(this.addIcon, message);
   }
 
   *clickIntervalGen(phase: "record" | "play", state: ClickState) {

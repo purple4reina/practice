@@ -13,6 +13,7 @@ import VideoRecorderDevice from "./video-recorder";
 import Visualizer from "./visualizer";
 import googleLogin, { googleSignOut } from "./login";
 import QueryParams from "./query-params";
+import { addTooltip } from "./bootstrap";
 import { Mode, initModes, isBasicMode } from "./mode";
 import { recordingPadControls } from "./recording-pads";
 import { syncEnabled } from "./saves/firebase-config";
@@ -55,15 +56,7 @@ if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
   document.body.classList.add('touch-mode');
 }
 
-// Missing if the CDN fails. The app works without the tooltips.
-const Tooltip = (window as any).bootstrap?.Tooltip;
-document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
-  Tooltip && new Tooltip(el, {
-    trigger: document.body.classList.contains('touch-mode') ? 'click' : 'hover focus',
-    placement: 'right',
-    container: 'body', // avoid clipping inside the offcanvas
-  });
-});
+document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => addTooltip(el));
 
 class WebAudioRecorderController {
   private audioContext = new AudioContext();
