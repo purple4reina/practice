@@ -14,7 +14,7 @@ import StartRecordingBlock from "./start-recording-block";
 import StopBlock from "./stop-block";
 import StopRecordingBlock from "./stop-recording-block";
 import SubdivisionBlock from "./subdivision-block";
-import { IBlock, parseBlockOpts } from "./block";
+import { BlockOpts, IBlock, parseBlockOpts } from "./block";
 import { ClickState, Click, enabledNotes } from "./clicks";
 import { sleep } from "../utils";
 
@@ -82,7 +82,7 @@ export default class BlockManager {
     }).observe(this.blockDiv, { childList: true, subtree: true });
 
     if (QueryParams.has("record")) {
-      const blockConfigs: [string, { [key: string]: string }][] = [];
+      const blockConfigs: [string, BlockOpts][] = [];
       for (const [key, value] of QueryParams.getAll()) {
         if (!CLASS_BY_TYPE.has(key)) continue;
         blockConfigs.push([key, parseBlockOpts(value)]);
@@ -106,9 +106,9 @@ export default class BlockManager {
       this.newBlock("start");
       this.newBlock("metronome");
       this.newBlock("pattern");
-      this.newBlock("beats", { count: 4 });
+      this.newBlock("beats", { count: "4" });
       this.newBlock("record");
-      this.newBlock("beats", { count: 16 });
+      this.newBlock("beats", { count: "16" });
       this.newBlock("stop");
       this.newBlock("done");
     }
@@ -122,7 +122,7 @@ export default class BlockManager {
     this.initialized = true;
   }
 
-  newBlock(type: string, opts={}, index=this.blocks.length) {
+  newBlock(type: string, opts: BlockOpts = {}, index=this.blocks.length) {
     const BlockType = CLASS_BY_TYPE.get(type);
     if (!BlockType) return;
     // Start, Start Recording, Stop Recording and Stop appear once; the first wins.
@@ -130,8 +130,7 @@ export default class BlockManager {
       return;
     }
     // copy a block of the same type then overwrite with given opts
-    opts = { ...this.getOptsToCopy(type, index), ...opts, index };
-    const block = new BlockType(this.blockDiv, opts);
+    const block = new BlockType(this.blockDiv, { ...this.getOptsToCopy(type, index), ...opts, index });
     if (this.initialized) {
       block.highlight();
     }
@@ -171,7 +170,7 @@ export default class BlockManager {
 
   // The settings a new block at `index` starts with: those of the nearest block
   // of its type above, else of the nearest one below, else none (the defaults).
-  private getOptsToCopy(type: string, index: number): any {
+  private getOptsToCopy(type: string, index: number): BlockOpts {
     const isType = (b: IBlock) => b.type == type;
     const block = this.blocks.slice(0, index).reverse().find(isType)
       ?? this.blocks.slice(index).find(isType);

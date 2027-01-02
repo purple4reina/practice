@@ -1,4 +1,4 @@
-import { Block } from "./block";
+import { Block, BlockSettings } from "./block";
 import { ClickState } from "./clicks";
 import { plusMinusHtml } from "./html";
 import { plusMinusControls } from "../controls";
@@ -63,17 +63,10 @@ export default class SubdivisionBlock extends Block {
     }
   }
 
-  getOpts(): any {
+  protected settings(): BlockSettings {
     return {
       recordSubdivisions: this.recordSubdivisions(),
       playbackSubdivisions: this.playbackSubdivisions(),
     };
-  }
-
-  queryString(): string {
-    return [
-      `recordSubdivisions:${this.recordSubdivisions()}`,
-      `playbackSubdivisions:${this.playbackSubdivisions()}`,
-    ].join(" ");
   }
 }

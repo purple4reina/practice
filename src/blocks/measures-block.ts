@@ -1,4 +1,4 @@
-import { Block } from "./block";
+import { Block, BlockSettings } from "./block";
 import { ClickState, beatClicks } from "./clicks";
 import { plusMinusHtml } from "./html";
 import { plusMinusControls } from "../controls";
@@ -29,11 +29,7 @@ export default class MeasuresBlock extends Block {
     yield* beatClicks(state, this.count() * state.beatsPerMeasure);
   }
 
-  getOpts(): any {
+  protected settings(): BlockSettings {
     return { count: this.count() };
-  }
-
-  queryString(): string {
-    return `count:${this.count()}`;
   }
 }

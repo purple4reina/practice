@@ -1,4 +1,4 @@
-import { Block } from "./block";
+import { Block, BlockSettings } from "./block";
 import { ClickState } from "./clicks";
 import { keepSpaceKey } from "./html";
 import { parseLilypond, MidiSequencer, TRANSPOSE_KEYS, transposeFrequency } from "../midi";
@@ -23,9 +23,8 @@ export default class MidiBlock extends Block {
 
     const initBottom = parseInt(opts.timeSig) || 4;
     const initNotation = (opts.notation || "").replace(/\+/g, ' ');
-    // Strings from the URL, but booleans when copied from another block's getOpts().
-    const initRecEnable = String(opts.recEnable) !== "false";
-    const initPlayEnable = String(opts.playEnable) === "true";
+    const initRecEnable = opts.recEnable !== "false";
+    const initPlayEnable = opts.playEnable === "true";
 
     this.newBlockDiv(parent, opts.index, {
       title: "MIDI",
@@ -138,23 +137,13 @@ export default class MidiBlock extends Block {
     state.midiSequencers.push(new MidiSequencer(transposedNotes, phase === "play" ? this.playEnable : undefined));
   }
 
-  getOpts(): any {
+  protected settings(): BlockSettings {
     return {
       timeSig: this.timeSig(),
-      notation: this.notation(),
+      notation: this.notation().replace(/ /g, '+'),
       recEnable: this.recEnable(),
       playEnable: this.playEnable(),
       transpose: this.transpose(),
     };
-  }
-
-  queryString(): string {
-    return [
-      `timeSig:${this.timeSig()}`,
-      `notation:${this.notation().replace(/ /g, '+')}`,
-      `recEnable:${this.recEnable()}`,
-      `playEnable:${this.playEnable()}`,
-      `transpose:${this.transpose()}`,
-    ].join(' ');
   }
 }

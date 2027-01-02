@@ -1,4 +1,4 @@
-import { Block } from "./block";
+import { Block, BlockSettings } from "./block";
 import { ClickState } from "./clicks";
 import { PatternControls, plusMinusControls } from "../controls";
 
@@ -61,19 +61,11 @@ export default class PatternBlock extends Block {
     state.beatPattern = this.pattern.values();
   }
 
-  getOpts(): any {
+  protected settings(): BlockSettings {
     return {
       beats: this.beats(),
       start: this.start(),
       pattern: this.pattern.values().join(),
     };
-  }
-
-  queryString(): string {
-    return [
-      `beats:${this.beats()}`,
-      `start:${this.start()}`,
-      `pattern:${this.pattern.values().join()}`,
-    ].join(" ");
   }
 }

@@ -1,4 +1,4 @@
-import { Block } from "./block";
+import { Block, BlockSettings } from "./block";
 import { ClickState } from "./clicks";
 import { accelFunctions } from "./accel-functions";
 import { toTitleCase } from "../utils";
@@ -39,11 +39,7 @@ export default class AccelerandoBlock extends Block {
     state.accel.start(this.kind());
   }
 
-  getOpts(): any {
+  protected settings(): BlockSettings {
     return { kind: this.kind() };
-  }
-
-  queryString(): string {
-    return `kind:${this.kind()}`;
   }
 }

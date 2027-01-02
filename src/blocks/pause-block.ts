@@ -1,4 +1,4 @@
-import { Block } from "./block";
+import { Block, BlockSettings } from "./block";
 import { ClickState, emitClick } from "./clicks";
 import { plusMinusHtml } from "./html";
 import { plusMinusControls } from "../controls";
@@ -34,11 +34,7 @@ export default class PauseBlock extends Block {
     });
   }
 
-  getOpts(): any {
+  protected settings(): BlockSettings {
     return { pause: this.pause() };
-  }
-
-  queryString(): string {
-    return `pause:${this.pause()}`;
   }
 }

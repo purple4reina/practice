@@ -174,7 +174,7 @@ There is no central state store. The recorder, video recorder and play/record co
 
 The first four appear exactly once. The URL types are in saved URLs, so do not change them: old saves would lose those blocks.
 
-To add a block type, add its class to `BLOCK_CLASSES` in `src/blocks/index.ts` and an item to the Add Block menu in `index.html`. `clicks.ts` has the shared click generators and `html.ts` the shared markup.
+To add a block type, add its class to `BLOCK_CLASSES` in `src/blocks/index.ts` and an item to the Add Block menu in `index.html`. List its settings in `settings()`; `Block` uses them for the URL and for a new block that copies them, so the constructor always gets the URL's strings. `clicks.ts` has the shared click generators and `html.ts` the shared markup.
 
 ### Audio Recording
 

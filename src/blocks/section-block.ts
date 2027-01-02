@@ -1,4 +1,4 @@
-import { Block, decodeParam } from "./block";
+import { Block, BlockSettings, decodeParam } from "./block";
 import { Click, ClickState } from "./clicks";
 import { keepSpaceKey } from "./html";
 
@@ -90,13 +90,13 @@ export default class SectionBlock extends Block {
 
   *clickIntervalGen(_phase: "record" | "play", _state: ClickState): Generator<Click> {}
 
-  // A new Section copies another's colors but not its name.
-  getOpts(): any {
+  protected settings(): BlockSettings {
     return { border: this.border, background: this.background };
   }
 
-  // Encoded because parseBlockOpts splits on spaces and colons.
+  // The name is only in the URL, so that a new Section copies another's colors but
+  // not its name. Encoded because parseBlockOpts splits on spaces and colons.
   queryString(): string {
-    return `text:${encodeURIComponent(this.input.value)} border:${this.border} background:${this.background}`;
+    return `text:${encodeURIComponent(this.input.value)} ${super.queryString()}`;
   }
 }

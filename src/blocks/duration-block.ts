@@ -1,4 +1,4 @@
-import { Block } from "./block";
+import { Block, BlockSettings } from "./block";
 import { ClickState, beatClicks, emitClick } from "./clicks";
 import { plusMinusHtml } from "./html";
 import { plusMinusControls } from "../controls";
@@ -41,11 +41,7 @@ export default class DurationBlock extends Block {
     }
   }
 
-  getOpts(): any {
+  protected settings(): BlockSettings {
     return { seconds: this.seconds() };
-  }
-
-  queryString(): string {
-    return `seconds:${this.seconds()}`;
   }
 }

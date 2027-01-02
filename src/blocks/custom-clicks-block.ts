@@ -1,4 +1,4 @@
-import { Block } from "./block";
+import { Block, BlockSettings } from "./block";
 import { ClickState, emitClick } from "./clicks";
 import { decodeClicksText, encodeClicksText, insertClickAt, parseCustomClicks } from "./custom-clicks";
 import { controlIcon, keepSpaceKey } from "./html";
@@ -102,11 +102,7 @@ export default class CustomClicksBlock extends Block {
     }
   }
 
-  getOpts(): any {
-    return { text: this.text() };
-  }
-
-  queryString(): string {
-    return `text:${encodeClicksText(this.text())}`;
+  protected settings(): BlockSettings {
+    return { text: encodeClicksText(this.text()) };
   }
 }

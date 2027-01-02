@@ -8,6 +8,11 @@ interface GearMenu {
   onClose?(): void;
 }
 
+// A block's settings as its constructor takes them: the text that the URL holds.
+export type BlockOpts = { [key: string]: string };
+
+export type BlockSettings = { [key: string]: string | number | boolean };
+
 export interface IBlock {
   readonly id: string;
   readonly type: string;
@@ -18,7 +23,7 @@ export interface IBlock {
   notifyPlaybackChanged(): void;
   clickIntervalGen(phase: "record" | "play", state: ClickState): Generator<Click>;
   highlight(): void;
-  getOpts(): any;
+  getOpts(): BlockOpts;
   queryString(): string;
 }
 
@@ -32,8 +37,8 @@ export function decodeParam(text: string): string {
 }
 
 // Reads a block's queryString() back from its URL value.
-export function parseBlockOpts(value: string): { [key: string]: string } {
-  const opts: { [key: string]: string } = {};
+export function parseBlockOpts(value: string): BlockOpts {
+  const opts: BlockOpts = {};
   for (const val of decodeParam(value).split(' ')) {
     const [k, v] = val.split(':');
     if (v !== undefined) {
@@ -237,11 +242,25 @@ export abstract class Block implements IBlock {
     });
   }
 
-  getOpts(): any {
+  // Every setting, in the order the URL lists them. Text must be encoded so that it
+  // has no spaces or colons, which separate the settings in the URL.
+  protected settings(): BlockSettings {
     return {};
   }
 
+  // The settings a new block of this type copies.
+  getOpts(): BlockOpts {
+    const settings = this.settings();
+    const opts: BlockOpts = {};
+    for (const key of Object.keys(settings)) {
+      opts[key] = String(settings[key]);
+    }
+    return opts;
+  }
+
+  // The settings as the URL holds them; parseBlockOpts() reads them back.
   queryString(): string {
-    return '';
+    const opts = this.getOpts();
+    return Object.keys(opts).map(key => `${key}:${opts[key]}`).join(" ");
   }
 }

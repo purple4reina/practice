@@ -309,7 +309,7 @@ describe("a Beat Pattern's start beat", () => {
         const labels = [...document.querySelectorAll<HTMLElement>("#blocks .start-beat")].map(el => el.innerText);
         expect(labels.filter(text => text === "start")).toHaveLength(1);
         const beat = labels.indexOf("start") + 1;
-        expect(block.getOpts().start).toBe(beat);
+        expect(block.getOpts().start).toBe(String(beat));
         return beat;
       },
       press: (button: string) =>

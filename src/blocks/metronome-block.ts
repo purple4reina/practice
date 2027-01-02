@@ -1,4 +1,4 @@
-import { Block } from "./block";
+import { Block, BlockSettings } from "./block";
 import { ClickState } from "./clicks";
 import { accelFunctions } from "./accel-functions";
 import { plusMinusHtml } from "./html";
@@ -85,13 +85,9 @@ export default class MetronomeBlock extends Block {
     state.bpm = this.bpm();
   }
 
-  getOpts(): any {
+  protected settings(): BlockSettings {
     return {
       bpm: this.bpm(),
     };
-  }
-
-  queryString(): string {
-    return `bpm:${this.bpm()}`;
   }
 }
