@@ -1,5 +1,5 @@
 import { boolSwitchControls } from "../controls";
-import { IntonationPoint, HOP_SIZE } from "./pitch-track";
+import { IntonationPoint, HOP_SIZE } from "../pitch-track";
 import type { PitchBatch } from "./pitch.worker";
 
 export interface IntonationData {

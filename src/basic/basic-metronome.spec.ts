@@ -1,9 +1,9 @@
 import { expect, test, beforeEach, afterEach, vi } from "vitest";
 import BasicMetronome from "./basic-metronome";
-import QueryParams from "./query-params";
-import { EndlessMetronome, RecordingMetronome } from "./metronome";
-import { Synth } from "./synth";
-import { resetDom } from "./test-support/dom";
+import QueryParams from "../query-params";
+import { EndlessMetronome, RecordingMetronome } from "../metronome";
+import { Synth } from "../synth";
+import { resetDom } from "../test-support/dom";
 
 let ctx: { currentTime: number, resume: () => Promise<void> };
 let sounds: { when: number, hz: number }[];

@@ -1,12 +1,12 @@
-import BasicMetronome from "./basic-metronome";
-import BasicTuner from "./basic-tuner";
+import BasicMetronome from "./basic/basic-metronome";
+import BasicTuner from "./basic/basic-tuner";
 import BlockManager from "./blocks";
 import Drone from "./drone";
 import CustomClicksBlock from "./blocks/custom-clicks-block";
 import LatencyCompensator from "./latency";
 import PlayerDevice from "./player";
 import RecorderDevice, { MAX_RECORDING_MINUTES } from "./recorder";
-import Saves from "./saves";
+import Saves from "./saves/saves";
 import Tapper from "./tapper";
 import VideoPlayerDevice from "./video-player";
 import VideoRecorderDevice from "./video-recorder";
@@ -15,7 +15,7 @@ import googleLogin, { googleSignOut } from "./login";
 import QueryParams from "./query-params";
 import { Mode, initModes, isBasicMode } from "./mode";
 import { recordingPadControls } from "./recording-pads";
-import { syncEnabled } from "./firebase-config";
+import { syncEnabled } from "./saves/firebase-config";
 import {
   ClipSettings,
   Clip,
@@ -605,7 +605,7 @@ window.addEventListener("load", () => {
   new WebAudioRecorderController();
   saves = new Saves();
   if (syncEnabled) {
-    import("./cloud").then(cloud => {
+    import("./saves/cloud").then(cloud => {
       saves.enableSync(() => {
         cloud.signOut();
         googleSignOut();

@@ -1,4 +1,4 @@
-import Cookies from "./cookies";
+import Cookies from "../cookies";
 import type { LocalSavesStore, RemoteSavesStore, SaveRecord } from "./saves-merge";
 
 export const SAVES_PREFIX = "practice-recorder-saved-save";

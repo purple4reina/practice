@@ -1,4 +1,4 @@
-import { createPitchDetectors, MAX_FREQUENCY, MIN_FREQUENCY } from "../visualizer/pitch-track";
+import { createPitchDetectors, MAX_FREQUENCY, MIN_FREQUENCY } from "../pitch-track";
 import { rms } from "../pitch";
 import { sleep } from "../utils";
 import { renderStaff } from "./staff";

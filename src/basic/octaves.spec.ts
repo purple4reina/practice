@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { measureOctaves } from "./octaves";
-import { frequencyToIntonationPoint } from "./visualizer/pitch-track";
+import { frequencyToIntonationPoint } from "../pitch-track";
 
 const MULTIPLES = [1, 2, 4, 8];
 

@@ -1,6 +1,6 @@
 import { IN_TUNE_CENTS } from "./tuner-dial";
 import { Octave, measureOctaves } from "./octaves";
-import { IntonationPoint } from "./visualizer/pitch-track";
+import { IntonationPoint } from "../pitch-track";
 
 export const STROBE_PERIOD = 60;  // from one stripe to the next, in the first row
 

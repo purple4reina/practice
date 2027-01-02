@@ -1,4 +1,4 @@
-import { IntonationPoint } from "./visualizer/pitch-track";
+import { IntonationPoint } from "../pitch-track";
 
 // Two windows this far apart are compared. A frequency is the turn in its phase
 // between them, which is unambiguous to within half a turn: about 43Hz.

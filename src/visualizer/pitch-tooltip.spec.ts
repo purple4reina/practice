@@ -1,5 +1,5 @@
 import { expect, describe, test, beforeEach, vi } from "vitest";
-import { IntonationPoint } from "./pitch-track";
+import { IntonationPoint } from "../pitch-track";
 import { IntonationData } from "./tuner";
 import QueryParams from "../query-params";
 import { resetDom } from "../test-support/dom";

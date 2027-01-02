@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import Cookies from "./cookies";
+import Cookies from "../cookies";
 import Saves from "./saves";
 import { SAVES_PREFIX, LocalStorageSavesStore, parseLegacySave } from "./saves-store";
 import type { SaveRecord, RemoteSavesStore } from "./saves-merge";
 import { tombstone } from "./saves-merge";
-import { resetDom } from "./test-support/dom";
-import { installFakeLocalStorage } from "./test-support/fake-storage";
+import { resetDom } from "../test-support/dom";
+import { installFakeLocalStorage } from "../test-support/fake-storage";
 
 const key = (id: string) => `${SAVES_PREFIX}-${id}`;
 const syncTip = () => document.getElementById("saves-sync-info")!.getAttribute("title");

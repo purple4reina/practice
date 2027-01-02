@@ -66,13 +66,8 @@ src/
 ├── player.ts                # Audio playback with variable speed
 ├── clips.ts                 # ClipSettings (timing of a take) and Clip (a take + download)
 ├── metronome.ts             # Click scheduling: recording, playback and endless metronomes
-├── basic-metronome.ts       # Basic mode's metronome
-├── basic-tuner.ts           # Basic mode's live tuner: microphone, view choice, tint
-├── live-pitch.ts            # Pitch tracking for live audio
-├── tuner-dial.ts            # Live tuner view: dial
-├── tuner-strobe.ts          # Live tuner view: strobe
-├── octaves.ts               # Cents and level of each octave, for the strobe
 ├── pitch.ts                 # Shared pitch and level maths (MIDI <-> Hz, note names, RMS)
+├── pitch-track.ts           # Shared pitch detection (YIN), for the visualizer, live tuner and intonation page
 ├── synth.ts                 # Audio synthesis (clicks, drones, MIDI notes)
 ├── midi.ts                  # LilyPond-style note parser and MIDI sequencer
 ├── drone.ts                 # Drone tone feature
@@ -80,17 +75,25 @@ src/
 ├── video-recorder.ts        # Video capture via MediaRecorder
 ├── video-player.ts          # Video playback synchronized with audio
 ├── latency.ts               # Latency compensator (audio + video)
-├── saves.ts                 # Saves UI (list / new / delete) + cloud-sync status
-├── saves-merge.ts           # SaveRecord type, pure mergeSaves() union + tombstones, syncSaves()
-├── saves-store.ts           # LocalStorageSavesStore (+ legacy name,url / cookie upgrade)
-├── cloud.ts                 # Firebase Auth + Firestore (lazy-loaded; web builds only)
-├── firebase-config.ts       # Public Firebase web config + syncEnabled flag
 ├── query-params.ts          # Reads and writes the session in the URL
 ├── cookies.ts               # Cookie storage, for per-machine settings such as latency
 ├── login.ts                 # Google Sign-In integration
 ├── monitoring.ts            # Datadog RUM initialization
 ├── state.ts                 # State enum: UNKNOWN | RECORDING | STOPPED | PLAYING
 ├── utils.ts                 # sleep() and other small utilities
+├── basic/                   # Basic mode: metronome and live tuner
+│   ├── basic-metronome.ts   # Basic mode's metronome
+│   ├── basic-tuner.ts       # Basic mode's live tuner: microphone, view choice, tint
+│   ├── live-pitch.ts        # Pitch tracking for live audio
+│   ├── tuner-dial.ts        # Live tuner view: dial
+│   ├── tuner-strobe.ts      # Live tuner view: strobe
+│   └── octaves.ts           # Cents and level of each octave, for the strobe
+├── saves/                   # Saves and cloud sync
+│   ├── saves.ts             # Saves UI (list / new / delete) + cloud-sync status
+│   ├── saves-merge.ts       # SaveRecord type, pure mergeSaves() union + tombstones, syncSaves()
+│   ├── saves-store.ts       # LocalStorageSavesStore (+ legacy name,url / cookie upgrade)
+│   ├── cloud.ts             # Firebase Auth + Firestore (lazy-loaded; web builds only)
+│   └── firebase-config.ts   # Public Firebase web config + syncEnabled flag
 ├── blocks/                  # Practice blocks, and BlockManager in index.ts
 ├── controls/                # Reusable UI control components
 ├── visualizer/              # Waveform, spectrogram, pitch and loudness display (Canvas)
@@ -192,7 +195,7 @@ To add a block type, add its class to `BLOCK_CLASSES` in `src/blocks/index.ts` a
 
 `Visualizer` (`src/visualizer/index.ts`) draws the finished take, its clicks and the playback marker, and handles dragging, zooming and the time bar. The Type setting chooses a waveform, a spectrogram or nothing.
 
-- **Pitch:** `tuner.ts` runs `pitch.worker.ts`, which sends results in batches, so the overlay fills in as they arrive. The Tuner setting draws the intonation line. The Pitch Detection setting colors the notes. The detection itself is in `pitch-track.ts`.
+- **Pitch:** `tuner.ts` runs `pitch.worker.ts`, which sends results in batches, so the overlay fills in as they arrive. The Tuner setting draws the intonation line. The Pitch Detection setting colors the notes. The detection itself is in `src/pitch-track.ts`.
 - **Spectrogram:** `spectrogram.worker.ts` computes a constant-Q transform (`spectrogram.ts`), and `spectrogram-view.ts` draws it.
 - Auto-play waits for the analysis that is turned on to finish.
 
@@ -208,7 +211,7 @@ The live tuner is separate. It is in Basic mode only, described above.
 
 ### Session Persistence
 
-`saves.ts` stores saves through `LocalStorageSavesStore` (`saves-store.ts`). Each save is a `SaveRecord` `{id, name, query, createdAt, deleted?, deletedAt?}` holding only the query string, not the full URL, so it works from any origin. Deleting writes a tombstone (`deleted: true`) rather than removing the record.
+`src/saves/saves.ts` stores saves through `LocalStorageSavesStore` (`saves-store.ts`). Each save is a `SaveRecord` `{id, name, query, createdAt, deleted?, deletedAt?}` holding only the query string, not the full URL, so it works from any origin. Deleting writes a tombstone (`deleted: true`) rather than removing the record.
 
 The page URL always holds the current session, so it can also be shared. `QueryParams` writes it: each block is one parameter, named by its URL type and in block order, and most settings have their own. If the URL is longer than 2000 characters, all of the parameters are compressed with `lz-string` into a single `c` parameter. Settings tied to the machine, such as latency and the recording prelay and postlay, are in cookies instead.
 
@@ -233,7 +236,7 @@ When `syncEnabled` (`firebase-config.ts`: web build and a Firebase `apiKey` set)
 | `src/recorder.ts`, `initialize()` | WKWebView may block the worklet's blob URL; the `ScriptProcessorNode` fallback covers that |
 | `src/video-recorder.ts`, `getSupportedVideoFormat()` | iOS records MP4 |
 | `src/clips.ts`, `triggerDownload()` | Downloads open the share sheet in the iOS build |
-| `src/firebase-config.ts`, `syncEnabled` | Cloud sync is off in the iOS build |
+| `src/saves/firebase-config.ts`, `syncEnabled` | Cloud sync is off in the iOS build |
 
 ---
 

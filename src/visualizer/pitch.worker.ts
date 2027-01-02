@@ -1,4 +1,4 @@
-import { pitchTrack, IntonationPoint } from './pitch-track';
+import { pitchTrack, IntonationPoint } from '../pitch-track';
 
 export interface PitchRequest {
   samples: Float32Array;

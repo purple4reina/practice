@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import BasicTuner, { tint } from "./basic-tuner";
-import QueryParams from "./query-params";
+import QueryParams from "../query-params";
 import TunerDial from "./tuner-dial";
 import TunerStrobe, { STROBE_PERIOD } from "./tuner-strobe";
-import { frequencyToIntonationPoint } from "./visualizer/pitch-track";
-import { resetDom } from "./test-support/dom";
+import { frequencyToIntonationPoint } from "../pitch-track";
+import { resetDom } from "../test-support/dom";
 
 const HZ = 440 * 2 ** (25 / 1200);  // 25 cents sharp
 

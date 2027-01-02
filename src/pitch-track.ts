@@ -1,5 +1,5 @@
 import * as pitchfinder from "pitchfinder";
-import { freqToMidi, midiToFreq, rms, sharpNoteName } from "../pitch";
+import { freqToMidi, midiToFreq, rms, sharpNoteName } from "./pitch";
 
 export interface IntonationPoint {
   frequency: number;  // frequency of the actual pitch

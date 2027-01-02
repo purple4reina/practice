@@ -41,7 +41,7 @@ export default function googleLogin({ monitoring, sync }: LoginOptions) {
     if (monitoring) setMonitoredUser(data.name, data.email, data.sub);
     (document.getElementById('user') as HTMLElement).innerText = `Welcome ${data.given_name}`;
     if (sync) {
-      import("./cloud")
+      import("./saves/cloud")
         .then(cloud => cloud.signInWithGoogleIdToken(response.credential))
         .catch(e => console.warn('cloud sign-in failed', e));
     }

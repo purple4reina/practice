@@ -1,11 +1,11 @@
-import MetronomeBlock from "./blocks/metronome-block";
-import PatternBlock from "./blocks/pattern-block";
-import SubdivisionBlock from "./blocks/subdivision-block";
-import QueryParams from "./query-params";
-import { IBlock, parseBlockOpts } from "./blocks/block";
-import { Click, ClickState } from "./blocks/clicks";
-import { EndlessMetronome } from "./metronome";
-import { boolSwitchControls } from "./controls";
+import MetronomeBlock from "../blocks/metronome-block";
+import PatternBlock from "../blocks/pattern-block";
+import SubdivisionBlock from "../blocks/subdivision-block";
+import QueryParams from "../query-params";
+import { IBlock, parseBlockOpts } from "../blocks/block";
+import { Click, ClickState } from "../blocks/clicks";
+import { EndlessMetronome } from "../metronome";
+import { boolSwitchControls } from "../controls";
 
 const START_DELAY_SEC = 0.1;  // so the first click isn't clipped
 

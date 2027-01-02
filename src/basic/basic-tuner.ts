@@ -1,10 +1,10 @@
-import QueryParams from "./query-params";
+import QueryParams from "../query-params";
 import TunerDial, { IN_TUNE_CENTS } from "./tuner-dial";
 import TunerStrobe from "./tuner-strobe";
-import { boolSwitchControls } from "./controls";
-import { isBasicMode } from "./mode";
+import { boolSwitchControls } from "../controls";
+import { isBasicMode } from "../mode";
 import { LIVE_WINDOW_SIZE, livePitchTracker } from "./live-pitch";
-import { IntonationPoint } from "./visualizer/pitch-track";
+import { IntonationPoint } from "../pitch-track";
 
 const POLL_MS = 25;
 const BOTTOM_GAP_PX = 20;

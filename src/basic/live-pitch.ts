@@ -4,7 +4,7 @@ import {
   LOW_ACCEPT_MIN_HZ,
   createPitchDetectors,
   frequencyToIntonationPoint,
-} from "./visualizer/pitch-track";
+} from "../pitch-track";
 
 // YIN reads the power of two below this. A longer window reacts more slowly and
 // costs the square of its length, and this one is already accurate to about a cent.

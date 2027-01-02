@@ -10,7 +10,7 @@ import {
   Tuner,
   IntonationData,
 } from './tuner';
-import { noteDisplayName } from './pitch-track';
+import { noteDisplayName } from '../pitch-track';
 import {
   onsetMarkerColor,
   pitchColor,

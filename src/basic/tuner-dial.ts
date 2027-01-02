@@ -1,4 +1,4 @@
-import { IntonationPoint } from "./visualizer/pitch-track";
+import { IntonationPoint } from "../pitch-track";
 
 export const IN_TUNE_CENTS = 5;
 
