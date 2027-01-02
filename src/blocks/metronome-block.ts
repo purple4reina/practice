@@ -1,6 +1,6 @@
 import { Block, BlockSettings } from "./block";
 import { ClickState } from "./clicks";
-import { accelFunctions } from "./accel-functions";
+import { retimeClicks } from "./accel-clicks";
 import { plusMinusHtml } from "./html";
 import { plusMinusControls } from "../controls";
 
@@ -45,39 +45,7 @@ export default class MetronomeBlock extends Block {
   *clickIntervalGen(phase: "record" | "play", state: ClickState) {
     if (state.accel.enabled) {
       const { kind, clicks } = state.accel;
-      const timeFn = accelFunctions[kind as keyof typeof accelFunctions];
-      if (!timeFn) {
-        throw new Error(`${kind} accelerando kind not found`);
-      }
-
-      const initialTempo = state.bpm / 60 / 1000;  // beats per ms
-      const finalTempo = this.bpm() / 60 / 1000;  // beats per ms
-      // Without a starting tempo there is no curve, so the clicks keep their lengths.
-      if (initialTempo > 0) {
-        const totalBeats = clicks.reduce((sum, click) => sum + click.delay * initialTempo, 0);
-        // The curves are only valid up to the last beat. After it, such as for a
-        // MIDI note that is still held, the tempo stays at the final tempo.
-        const timeAtBeat = (beat: number): number => {
-          if (beat <= 0) return 0;
-          const thisClick = Math.min(beat, totalBeats);
-          return timeFn({ thisClick, totalClicks: totalBeats, initialTempo, finalTempo })
-            + (beat - thisClick) / finalTempo;
-        };
-
-        // Move each click and its MIDI notes from the steady tempo to the curve.
-        let beat = 0;
-        for (const click of clicks) {
-          const clickMs = timeAtBeat(beat);
-          for (const note of click.midiNotes ?? []) {
-            const noteBeat = beat + note.offsetMs * initialTempo;
-            const noteMs = timeAtBeat(noteBeat);
-            note.durationMs = timeAtBeat(noteBeat + note.durationMs * initialTempo) - noteMs;
-            note.offsetMs = noteMs - clickMs;
-          }
-          beat += click.delay * initialTempo;
-          click.delay = timeAtBeat(beat) - clickMs;
-        }
-      }
+      retimeClicks(clicks, kind, state.bpm, this.bpm());
       yield* clicks;
     }
 
