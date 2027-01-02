@@ -15,7 +15,7 @@ class PlusMinusControls {
   private maxValue: number = 0;
 
   constructor(name: string, opts: PlusMinusOpts) {
-    this._value = opts.initial;
+    this._value = Math.trunc(opts.initial);  // whole numbers only, as in parseValue()
     const min = opts.min;
     this.minValue = typeof min === "function" ? min : () => min;
     this.maxValue = opts.max;

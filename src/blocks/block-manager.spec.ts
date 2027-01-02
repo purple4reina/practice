@@ -262,3 +262,20 @@ describe("listeners outside the block", () => {
     expect(label.innerText).toBe("BPM (30):");
   });
 });
+
+// The −/+ controls hold whole numbers, as when one is typed in.
+test.each([
+  ["beats", "count:2.5", "count:2"],
+  ["measures", "count:2.5", "count:2"],
+  ["duration", "seconds:2.5", "seconds:2"],
+  ["pause", "pause:2.5", "pause:2"],
+  ["metronome", "bpm:92.5", "bpm:92"],
+  ["pattern", "beats:3.5 start:2.5 pattern:1,2,2", "beats:3 start:2 pattern:1,2,2"],
+  ["subdivision", "recordSubdivisions:2.5 playbackSubdivisions:3.5", "recordSubdivisions:2 playbackSubdivisions:3"],
+])("%s drops the fraction from a number in the URL", (type, query, expected) => {
+  resetDom();
+  QueryParams.replace(new URLSearchParams([["record", ""], [type, encodeURIComponent(query)]]));
+  const manager = new BlockManager();
+  const block = manager["blocks"].find(b => (b.constructor as any).type === type)!;
+  expect(block.queryString()).toBe(expected);
+});
