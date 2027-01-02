@@ -22,10 +22,19 @@ export interface IBlock {
   queryString(): string;
 }
 
+// Blank for text that can't be decoded, such as a hand-edited URL with a stray "%".
+export function decodeParam(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return "";
+  }
+}
+
 // Reads a block's queryString() back from its URL value.
 export function parseBlockOpts(value: string): { [key: string]: string } {
   const opts: { [key: string]: string } = {};
-  for (const val of decodeURIComponent(value).split(' ')) {
+  for (const val of decodeParam(value).split(' ')) {
     const [k, v] = val.split(':');
     if (v !== undefined) {
       opts[k] = v;

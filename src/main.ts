@@ -42,8 +42,6 @@ import {
 } from "./utils";
 import { LoudnessAnalyzer } from "./visualizer/loudness-analyzer";
 
-declare const bootstrap: any;
-
 const monitoringEnabled =
   window.location.hostname === "purple4reina.github.io" || import.meta.env.VITE_ENABLE_MONITORING === 'true';
 if (monitoringEnabled) {
@@ -57,8 +55,10 @@ if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
   document.body.classList.add('touch-mode');
 }
 
+// Missing if the CDN fails. The app works without the tooltips.
+const Tooltip = (window as any).bootstrap?.Tooltip;
 document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
-  new bootstrap.Tooltip(el, {
+  Tooltip && new Tooltip(el, {
     trigger: document.body.classList.contains('touch-mode') ? 'click' : 'hover focus',
     placement: 'right',
     container: 'body', // avoid clipping inside the offcanvas

@@ -1,4 +1,4 @@
-import { Block } from "./block";
+import { Block, decodeParam } from "./block";
 import { Click, ClickState } from "./clicks";
 import { keepSpaceKey } from "./html";
 
@@ -60,7 +60,7 @@ export default class SectionBlock extends Block {
     this.applyColors();
 
     this.input = document.getElementById(`${this.id}-text`) as HTMLInputElement;
-    this.input.value = decodeURIComponent(opts.text || "");
+    this.input.value = decodeParam(opts.text || "");
     keepSpaceKey(this.input);
   }
 

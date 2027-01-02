@@ -64,6 +64,14 @@ describe("loading a URL", () => {
     load([metronomeParam(60), RECORD, beatsParam(2)]);
     for (const t of ONCE) expect(countBlocks(t), t).toBe(1);
   });
+
+  test("with a block that can't be decoded gives it the default settings, and keeps the rest", () => {
+    const beats = (params: Params) => load(params).recordClicks().length;
+    const withDefaults = beats([START, metronomeParam(60), RECORD, ["beats", ""], STOP, DONE]);
+    const malformed = beats([START, metronomeParam(60), RECORD, ["beats", "count:3%"], STOP, DONE]);
+    expect(malformed).toBe(withDefaults);
+    for (const t of [...ONCE, "metronome", "beats"]) expect(countBlocks(t), t).toBe(1);
+  });
 });
 
 describe("with no URL", () => {

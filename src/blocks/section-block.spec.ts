@@ -45,6 +45,13 @@ describe("Section block", () => {
     expect(inputs().map(i => i.value)).toEqual(["Rehearsal 1", ""]);
   });
 
+  test("is blank, but keeps its colors, when its text can't be decoded", () => {
+    load([...TAKE, ["section", encodeURIComponent("text:50% border:green")]]);
+    expect(inputs().map(i => i.value)).toEqual([""]);
+    const envelope = document.querySelector<HTMLElement>("#blocks .block-section")!;
+    expect(envelope.style.borderColor).toBe("rgb(2, 176, 37)");
+  });
+
   describe("colors", () => {
     const envelopes = () => [...document.querySelectorAll<HTMLElement>("#blocks .block-section")];
     const colors = () => envelopes().map(e => [e.style.borderColor, e.style.backgroundColor]);

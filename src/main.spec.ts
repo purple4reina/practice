@@ -123,6 +123,14 @@ test("a URL with both off opens with the metronome, and without the microphone",
   expect(getUserMedia).not.toHaveBeenCalled();
 });
 
+test("the app loads when Bootstrap is missing", async () => {
+  vi.stubGlobal("bootstrap", undefined);
+  await load("");
+  click("record");
+  await vi.advanceTimersByTimeAsync(6000);
+  expect(start).toHaveBeenCalledTimes(1);
+});
+
 test("switching while a recording is getting ready means it never starts", async () => {
   await load("");
   click("record");
