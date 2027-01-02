@@ -164,8 +164,6 @@ class WebAudioRecorderController {
     this.setupTunerToggle("pitch-detection-enabled");
 
     this.blockManager.onPlaybackChanged = () => this.refreshPlayClicks();
-    // A captured clip wasn't recorded against the blocks, so its clicks follow
-    // the blocks as they're edited. A recording keeps the clicks it was made with.
     this.blockManager.onAddClicksToggle = block => this.toggleAddClicks(block);
     document.addEventListener("keydown", e => { if (e.key === "Escape") this.stopAddClicks(); });
     this.blockManager.onBlocksChanged = () => {
@@ -173,9 +171,7 @@ class WebAudioRecorderController {
       if (this.addingBlock && !this.blockManager.blocksOfType("clicks").includes(this.addingBlock)) {
         this.stopAddClicks();
       }
-      if (!this.clip?.captured || this.visualizer.isPlaying()) return;
-      this.clip.playClicks = this.blockManager.playClicks();
-      this.visualizer.refreshClicks(this.clip.playClicks);
+      this.followBlocks();
     };
 
     initModes(mode => this.onModeChange(mode));
@@ -343,6 +339,15 @@ class WebAudioRecorderController {
   private refreshPlayClicks(): void {
     if (!this.clip) return;
     this.clip.playClicks = this.clip.captured ? this.blockManager.playClicks() : this.clip.currentPlayClicks();
+  }
+
+  // A captured clip wasn't recorded against the blocks, so its clicks follow
+  // the blocks as they're edited. A recording keeps the clicks it was made with.
+  // Edits made during playback wait until it ends.
+  private followBlocks(): void {
+    if (!this.clip?.captured || this.visualizer.isPlaying()) return;
+    this.clip.playClicks = this.blockManager.playClicks();
+    this.visualizer.refreshClicks(this.clip.playClicks);
   }
 
   private getClipSettings(): ClipSettings {
@@ -573,6 +578,7 @@ class WebAudioRecorderController {
     this.videoPlayer.stop();
     this.stopMetronomes(natural);
     this.visualizer.stopPlayback(natural);
+    this.followBlocks();
     this.playRecordControls.markStopped();
   }
 

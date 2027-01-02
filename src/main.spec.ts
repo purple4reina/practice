@@ -406,7 +406,7 @@ describe("Recording Speed never goes below 1%", () => {
   });
 });
 
-describe("toggling a MIDI block's Playback switch", () => {
+describe("a clip's playback clicks", () => {
   const midi = (notation: string, playEnable: boolean) =>
     `midi=${encodeURIComponent(encodeURIComponent(`timeSig:4 notation:${notation} recEnable:false playEnable:${playEnable} transpose:C`))}`;
   const blocks = (...midis: string[]) =>
@@ -494,19 +494,50 @@ describe("toggling a MIDI block's Playback switch", () => {
     expect((await played()).notes).toEqual(C_TO_G);
   });
 
-  test("still follows the blocks for a captured clip", async () => {
+  // Loads the app and gives it a clip captured from YouTube.
+  async function capture(query: string) {
     let loadClip: any;
     vi.doMock("./youtube-capture", () => ({
       default: class { constructor(_: any, onCapture: any) { loadClip = onCapture; } },
     }));
     (navigator.mediaDevices as any).getDisplayMedia = () => {};
-    await load(blocks(midi("c4+d+e+f+g", false)));
+    await load(query);
     await vi.dynamicImportSettled();
     vi.doUnmock("./youtube-capture");
     loadClip(realishAudioBuffer(1000));
+  }
+
+  test("still follows the blocks for a captured clip", async () => {
+    await capture(blocks(midi("c4+d+e+f+g", false)));
     setBpm("120");
     toggle();
     expect(await played()).toEqual({ delays: [500, 500, 500, 500, 350], notes: C_TO_G });
+  });
+
+  describe("editing the blocks while a captured clip plays", () => {
+    test.each([
+      ["is stopped", () => click("playing")],
+      ["reaches its end", () => play.mock.calls[0][2]()],
+    ])("takes effect once it %s", async (_, end) => {
+      await capture(blocks());
+      const { default: Visualizer } = await import("./visualizer");
+      const refreshClicks = vi.spyOn(Visualizer.prototype, "refreshClicks");
+      click("play");
+      setBpm("120");
+      expect(refreshClicks).not.toHaveBeenCalled();
+      end();
+      const edited = [500, 500, 500, 500, 350];
+      expect(refreshClicks.mock.lastCall?.[0].map(c => c.delay)).toEqual(edited);
+      expect((await played()).delays).toEqual(edited);
+    });
+
+    test("leaves a recording's clicks alone", async () => {
+      await take(blocks());
+      click("play");
+      setBpm("120");
+      click("playing");
+      expect((await played()).delays).toEqual(DELAYS);
+    });
   });
 });
 
