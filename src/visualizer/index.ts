@@ -790,17 +790,15 @@ export default class Visualizer {
     }
   }
 
-  // Replicates drawMetronomeBeats()'s accumulation to get each recording click's absolute
-  // timestamp, in the same coordinate space as viewStartTime/viewDuration.
-  private recordingClickTimestamps(): number[] {
-    const timestamps: number[] = [];
-    let currentTime = this.latency;
+  // Each recorded click with its absolute time, in the same coordinate space as
+  // viewStartTime/viewDuration.
+  private *recordedClicks(): Generator<{ click: Click, time: number }> {
+    let time = this.latency;
     for (const click of this.clicks) {
       if (!click.recording) continue;
-      timestamps.push(currentTime);
-      currentTime += click.delay / this.recordSpeed;
+      yield { click, time };
+      time += click.delay / this.recordSpeed;
     }
-    return timestamps;
   }
 
   clear(): void {
@@ -1161,22 +1159,16 @@ export default class Visualizer {
     // Draw beat markers
     this.ctx.lineWidth = 1;
 
-    // Start from the first beat that's visible in the viewport
-    let currentTime = this.latency;
-
     // Draw beats within the viewport
-    for (const click of this.clicks) {
+    for (const { click, time } of this.recordedClicks()) {
       // Stop if we've gone past the end of the visible viewport
-      if (currentTime > this.viewStartTime + this.viewDuration) {
+      if (time > this.viewStartTime + this.viewDuration) {
         return;
-      }
-      if (!click.recording) {
-        continue;
       }
 
       // Only draw if within the visible viewport
-      if (currentTime >= this.viewStartTime && currentTime <= this.viewStartTime + this.viewDuration) {
-        const x = this.timeToX(currentTime);
+      if (time >= this.viewStartTime) {
+        const x = this.timeToX(time);
 
         // Only draw if within canvas bounds and has a level
         if (x >= 0 && x <= width && click.level > 0) {
@@ -1184,8 +1176,6 @@ export default class Visualizer {
           this.drawVerticalLine(x);
         }
       }
-
-      currentTime += click.delay / this.recordSpeed;
     }
   }
 

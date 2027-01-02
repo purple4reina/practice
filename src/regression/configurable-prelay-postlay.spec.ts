@@ -273,12 +273,25 @@ describe("click overlay stays on the recorded audio", () => {
   );
 
   describe("the visualizer and the playback metronome both use it", () => {
+    let canvas: any;
     beforeEach(() => {
       vi.useFakeTimers();
       resetDom();
-      installFakeCanvasContext();
+      canvas = installFakeCanvasContext();
     });
     afterEach(() => vi.useRealTimers());
+
+    // Times (ms) of the click lines on the canvas, told apart from the grid by
+    // color, and from the waveform by reaching the canvas's bottom edge.
+    function drawnClickTimes(v: any): number[] {
+      const colors = Object.values(v.clickLines);
+      const times: number[] = [];
+      canvas.lineTo.mockImplementation((x: number, y: number) => {
+        if (y === v.options.height && colors.includes(canvas.strokeStyle)) times.push(v.xToTime(x));
+      });
+      v.draw();
+      return times;
+    }
 
     test.each([
       { prelayMs: 100, skipMs: 0, firstClick: 165 },
@@ -289,7 +302,7 @@ describe("click overlay stays on the recorded audio", () => {
       const { clip } = buildScenario(HAND_CHECKED, 1, 165, { prelayMs });
       const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
       visualizer.drawVisualization(clip, skipMs);
-      const [first, second] = (visualizer as any).recordingClickTimestamps();
+      const [first, second] = drawnClickTimes(visualizer);
       expect(first).toBeCloseTo(firstClick, 6);
       expect(second).toBeCloseTo(firstClick + 1000, 6);
     });
@@ -319,7 +332,7 @@ describe("click overlay stays on the recorded audio", () => {
             const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
             visualizer.drawVisualization(clip, 0);
             const v = visualizer as any;
-            const stamps: number[] = v.recordingClickTimestamps();
+            const stamps: number[] = [...v.recordedClicks()].map(c => c.time);
             // The final stamp is BlockManager's end marker; the last recorded click is before it.
             const first = stamps[0];
             const last = stamps[stamps.length - 2];
