@@ -6,13 +6,10 @@ import { resetDom } from "../test-support/dom";
 import { installFakeCanvasContext } from "../test-support/fake-canvas";
 import { newVisualizer } from "../test-support/scenario";
 
-// Time (ms) -> intonation-track index, matching Visualizer's own
-// `(60 / intonationData.sampleRate) * 1000` hop-interval math. 600 "points per
-// minute" is a round 100ms hop, so index = round(timeMs / 100).
+// A round 100ms between points, so a time's index = round(timeMs / 100).
 const HOP_MS = 100;
-const POINTS_PER_MINUTE = 60000 / HOP_MS;
 
-// Default viewDuration (10000ms) / options.width (800px) from a freshly
+// Default viewDuration (10000ms) / canvas width (800px) from a freshly
 // constructed, never-drawn Visualizer: xToTime(x) = x * 12.5, so this is its
 // inverse.
 const PX_PER_MS = 800 / 10000;
@@ -25,7 +22,7 @@ function fakePoint(name: string): IntonationPoint {
 }
 
 function fakeIntonationData(points: (IntonationPoint | null)[]): IntonationData {
-  return { sampleRate: POINTS_PER_MINUTE, points, done: true };
+  return { msPerPoint: HOP_MS, points, done: true };
 }
 
 function mouseEvent(type: string, offsetX: number, offsetY = 0): MouseEvent {

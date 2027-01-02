@@ -30,18 +30,15 @@ type VisualizationType = 'waveform' | 'spectrogram' | 'none';
 
 const SPECTROGRAM_HOP_MS = 5.8; // ~256 samples at 44.1 kHz
 
-export interface VisualizerOptions {
-  width?: number;
-  height?: number;
-  backgroundColor?: string;
-  waveformColor?: string;
-  gridColor?: string;
-  showGrid?: boolean;
-  scrollThreshold?: number; // When recording is longer than this, enable scrolling (in ms)
-  viewportDuration?: number; // How much time to show in viewport when scrolling (in ms)
-  minZoomDuration?: number; // Minimum zoom duration in ms
-  maxZoomDuration?: number; // Maximum zoom duration in ms
-}
+const WIDTH = 800; // canvas pixels; CSS scales the canvas to the page
+const HEIGHT = 300;
+const BACKGROUND_COLOR = '#f8f9fa';
+const WAVEFORM_COLOR = '#a55dfc';
+const GRID_COLOR = '#babcbf';
+const SCROLL_THRESHOLD_MS = 15000; // recordings longer than this scroll
+const VIEWPORT_MS = 10000; // how much of a scrolling recording shows at first
+const MIN_ZOOM_MS = 500; // least and most time that zooming can show
+const MAX_ZOOM_MS = 30000;
 
 type Point = [x: number, y: number];
 
@@ -70,7 +67,6 @@ export default class Visualizer {
   private tuner;
   private loudnessAnalyzer = LoudnessAnalyzer;
 
-  private options: Required<VisualizerOptions>;
   private loudnessData: LoudnessData[] = [];
   private maxLoudness: number = 0; // loudest value in loudnessData
   private intonationData: IntonationData | null = null;
@@ -93,7 +89,7 @@ export default class Visualizer {
   // Viewport/scrolling properties
   private isScrollingEnabled: boolean = false;
   private viewStartTime: number = 0; // Start time of current viewport in ms
-  private viewDuration: number = 10000; // Duration of viewport in ms
+  private viewDuration: number = VIEWPORT_MS; // Duration of viewport in ms
   private totalDuration: number = 0; // Total duration of the recording
   private playbackMarkerPosition: number = 0.33; // Position where marker stops and scrolling begins (0-1)
 
@@ -139,21 +135,7 @@ export default class Visualizer {
   private lastMouseY: number = 0;
 
   constructor(audioContext: AudioContext) {
-    this.options = {
-      width: 800,
-      height: 300,
-      backgroundColor: '#f8f9fa',
-      waveformColor: '#a55dfc',
-      gridColor: '#babcbf',
-      showGrid: true,
-      scrollThreshold: 15000, // 15 seconds
-      viewportDuration: 10000, // 10 seconds
-      minZoomDuration: 500, // 0.5 seconds minimum zoom
-      maxZoomDuration: 30000, // 30 seconds maximum zoom
-    };
-
     this.tuner = new Tuner(audioContext);
-    this.viewDuration = this.options.viewportDuration;
     this.setupCanvas();
     this.setupMouseEvents();
     this.setupTooltip();
@@ -196,8 +178,8 @@ export default class Visualizer {
   }
 
   private setupCanvas(): void {
-    this.canvas.width = this.options.width;
-    this.canvas.height = this.options.height;
+    this.canvas.width = WIDTH;
+    this.canvas.height = HEIGHT;
     this.canvas.style.width = '100%';
     this.canvas.style.height = '300px';
     this.canvas.style.border = '1px solid #dee2e6';
@@ -379,8 +361,7 @@ export default class Visualizer {
 
     const time = this.xToTime(this.cssToCanvasX(cssX));
 
-    const toneIntervalMs = (60 / this.intonationData.sampleRate) * 1000;
-    const index = Math.round(time / toneIntervalMs);
+    const index = Math.round(time / this.intonationData.msPerPoint);
     const points = this.intonationData.points;
     if (index < 0 || index >= points.length) {
       return null;
@@ -396,8 +377,8 @@ export default class Visualizer {
     const tooltipHeight = this.tooltipEl.offsetHeight;
 
     const parent = this.canvas.parentElement;
-    const boundsWidth = parent?.clientWidth || this.canvas.clientWidth || this.options.width;
-    const boundsHeight = parent?.clientHeight || this.canvas.clientHeight || this.options.height;
+    const boundsWidth = parent?.clientWidth || this.canvas.clientWidth || WIDTH;
+    const boundsHeight = parent?.clientHeight || this.canvas.clientHeight || HEIGHT;
 
     let left = this.canvas.offsetLeft + this.lastMouseX + offset;
     let top = this.canvas.offsetTop + this.lastMouseY - offset - tooltipHeight;
@@ -419,7 +400,7 @@ export default class Visualizer {
 
   private updateDrag(cssX: number): void {
     const deltaX = this.cssToCanvasX(cssX - this.dragStartX);
-    const deltaTime = (deltaX / this.options.width) * this.viewDuration;
+    const deltaTime = (deltaX / WIDTH) * this.viewDuration;
 
     // Dragging left moves forward in time, right moves backward
     this.viewStartTime = this.clampViewStart(this.dragStartViewTime - deltaTime);
@@ -508,20 +489,20 @@ export default class Visualizer {
     if (!this.totalDuration) return;
 
     // Calculate the time point at the center of the zoom
-    const centerTime = this.viewStartTime + (centerCanvasX / this.options.width) * this.viewDuration;
+    const centerTime = this.viewStartTime + (centerCanvasX / WIDTH) * this.viewDuration;
 
     // Calculate new view duration with better bounds checking
     let newViewDuration = this.viewDuration * factor;
 
     // Apply zoom limits more conservatively
-    newViewDuration = Math.max(this.options.minZoomDuration, newViewDuration);
-    newViewDuration = Math.min(this.options.maxZoomDuration, newViewDuration);
+    newViewDuration = Math.max(MIN_ZOOM_MS, newViewDuration);
+    newViewDuration = Math.min(MAX_ZOOM_MS, newViewDuration);
     newViewDuration = Math.min(newViewDuration, this.totalDuration);
 
     if (Math.abs(newViewDuration - this.viewDuration) < this.viewDuration * 0.001) return; // Prevent tiny changes
 
     // Calculate new view start time to keep the center point stable
-    const centerRatio = centerCanvasX / this.options.width;
+    const centerRatio = centerCanvasX / WIDTH;
     this.viewDuration = newViewDuration;
     this.viewStartTime = this.clampViewStart(centerTime - (newViewDuration * centerRatio));
     const denominator = this.scheduledDurationMs > 0 ? this.scheduledDurationMs : this.totalDuration;
@@ -670,15 +651,15 @@ export default class Visualizer {
     if (this.savedZoomFraction === null) {
       // Never manually zoomed: fall back to the fixed default viewport for long
       // recordings, or show the whole clip for short ones.
-      this.isScrollingEnabled = this.totalDuration > this.options.scrollThreshold;
-      this.viewDuration = this.isScrollingEnabled ? this.options.viewportDuration : this.totalDuration;
+      this.isScrollingEnabled = this.totalDuration > SCROLL_THRESHOLD_MS;
+      this.viewDuration = this.isScrollingEnabled ? VIEWPORT_MS : this.totalDuration;
     } else {
       // A saved zoom fraction applies regardless of clip length, so it sticks
-      // across recordings even when a take is shorter than scrollThreshold.
+      // across recordings even when a take is shorter than SCROLL_THRESHOLD_MS.
       const desiredViewDuration = this.savedZoomFraction * this.scheduledDurationMs;
       const clampedDuration = Math.max(
-        this.options.minZoomDuration,
-        Math.min(this.options.maxZoomDuration, desiredViewDuration)
+        MIN_ZOOM_MS,
+        Math.min(MAX_ZOOM_MS, desiredViewDuration)
       );
       this.viewDuration = Math.min(clampedDuration, this.totalDuration);
       this.isScrollingEnabled = this.viewDuration < this.totalDuration;
@@ -801,7 +782,7 @@ export default class Visualizer {
       let statusInfo = "";
 
       if (this.isScrollingEnabled) {
-        const zoomPercent = Math.round((this.options.viewportDuration / this.viewDuration) * 100);
+        const zoomPercent = Math.round((VIEWPORT_MS / this.viewDuration) * 100);
         statusInfo = ` (${zoomPercent}% zoom)`;
       }
 
@@ -817,8 +798,6 @@ export default class Visualizer {
   }
 
   private draw(): void {
-    const { width, height, backgroundColor, showGrid } = this.options;
-
     // Re-derive the tooltip from the last known cursor position (not just on
     // mousemove) - autoscroll during playback moves viewStartTime under a
     // stationary cursor, which would otherwise leave a stale note showing.
@@ -827,8 +806,8 @@ export default class Visualizer {
     }
 
     // Clear canvas
-    this.ctx.fillStyle = backgroundColor;
-    this.ctx.fillRect(0, 0, width, height);
+    this.ctx.fillStyle = BACKGROUND_COLOR;
+    this.ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
     const spectrogramMode = this.type === 'spectrogram';
     if (this.loudnessData.length >= 2 && this.tuner.detectionEnabled()) {
@@ -841,9 +820,7 @@ export default class Visualizer {
 
     if (this.loudnessData.length === 0) {
       // Draw grid
-      if (showGrid) {
-        this.drawGrid();
-      }
+      this.drawGrid();
       this.setStats();
       return;
     }
@@ -855,9 +832,7 @@ export default class Visualizer {
     }
 
     // Draw grid on top of waveform fill so lines remain visible
-    if (showGrid) {
-      this.drawGrid();
-    }
+    this.drawGrid();
 
     // Draw metronome beat markers on top
     if (this.clicks) {
@@ -881,12 +856,11 @@ export default class Visualizer {
   }
 
   private drawGrid(): void {
-    const { height, gridColor } = this.options;
-    this.ctx.strokeStyle = gridColor;
+    this.ctx.strokeStyle = GRID_COLOR;
     this.ctx.lineWidth = 0.5;
 
     // Horizontal grid lines (amplitude) - fewer lines since we have mirrored waveform
-    const centerY = height / 2;
+    const centerY = HEIGHT / 2;
 
     // Center line (emphasized) - the waveform's zero line; the spectrogram has none,
     // so there it stays as faint as the other lines (the loop below draws it).
@@ -897,7 +871,7 @@ export default class Visualizer {
 
     const lineEveryLoudness = 50;
     const maxLoudness = this.maxLoudness * 1000;
-    const maxAmplitude = height * 0.4; // Use 40% of height for each side (80% total)
+    const maxAmplitude = HEIGHT * 0.4; // Use 40% of height for each side (80% total)
     const offsetDistance = lineEveryLoudness * maxAmplitude / maxLoudness;
 
     if (offsetDistance <= 0) {
@@ -907,7 +881,7 @@ export default class Visualizer {
     // Amplitude grid lines
     this.ctx.lineWidth = 0.5;
     let offset = 0;
-    while (offset < (height / 2)) {
+    while (offset < (HEIGHT / 2)) {
       // Upper lines
       this.drawHorizontalLine(centerY - offset);
 
@@ -919,7 +893,7 @@ export default class Visualizer {
 
     // Time grid lines (vertical) - more useful when scrolling
     if (this.isScrollingEnabled) {
-      this.ctx.strokeStyle = gridColor + '80'; // More transparent
+      this.ctx.strokeStyle = GRID_COLOR + '80'; // More transparent
       this.ctx.lineWidth = 0.5;
 
       // Draw time markers every second
@@ -936,18 +910,18 @@ export default class Visualizer {
   }
 
   private timeToX(timestamp: number): number {
-    return ((timestamp - this.viewStartTime) / this.viewDuration) * this.options.width;
+    return ((timestamp - this.viewStartTime) / this.viewDuration) * WIDTH;
   }
 
   // Mouse and touch positions are in CSS pixels, but the canvas is drawn
-  // options.width pixels wide and stretched to fit the page.
+  // WIDTH pixels wide and stretched to fit the page.
   private cssToCanvasX(cssX: number): number {
-    const cssWidth = this.canvas.clientWidth || this.options.width;
-    return cssX * (this.options.width / cssWidth);
+    const cssWidth = this.canvas.clientWidth || WIDTH;
+    return cssX * (WIDTH / cssWidth);
   }
 
   private xToTime(canvasX: number): number {
-    return this.viewStartTime + (canvasX / this.options.width) * this.viewDuration;
+    return this.viewStartTime + (canvasX / WIDTH) * this.viewDuration;
   }
 
   private static readonly PITCH_BG_LOUDNESS_THRESHOLD = 0.015; // RMS below this = no background color
@@ -957,14 +931,13 @@ export default class Visualizer {
       return visibleData.map(() => null);
     }
 
-    const toneIntervalMs = (60 / this.intonationData.sampleRate) * 1000;
     const loudnessThreshold = Visualizer.PITCH_BG_LOUDNESS_THRESHOLD;
 
     // Map each loudness data point to its corresponding intonation color
     return visibleData.map(point => {
       if (point.loudness < loudnessThreshold) return null;
 
-      const intonationIndex = Math.round(point.timestamp / toneIntervalMs);
+      const intonationIndex = Math.round(point.timestamp / this.intonationData!.msPerPoint);
       if (intonationIndex >= 0 && intonationIndex < this.intonationData!.points.length) {
         const intonationPoint = this.intonationData!.points[intonationIndex];
 
@@ -984,11 +957,10 @@ export default class Visualizer {
   private drawSpectrogram(): void {
     const result = this.spectrogram?.result;
     if (!this.spectrogram || !result) return;
-    const { width, height } = this.options;
     const key = `${this.viewStartTime}|${this.viewDuration}|${result.frames}`;
     if (this.spectrogramImage?.key !== key) {
       const { loBin, hiBin } = this.spectrogram;
-      const image = renderSpectrogram(result, loBin, hiBin, width, height, x => this.xToTime(x));
+      const image = renderSpectrogram(result, loBin, hiBin, WIDTH, HEIGHT, x => this.xToTime(x));
       this.spectrogramImage = { key, image };
     }
     this.ctx.drawImage(this.spectrogramImage.image, 0, 0);
@@ -997,10 +969,10 @@ export default class Visualizer {
   // Note name nearest the given canvas y in spectrogram mode, e.g. "C#4/Db4".
   private spectrogramNoteAt(canvasOffsetY: number): string | null {
     if (!this.spectrogram?.result) return null;
-    const cssHeight = this.canvas.clientHeight || this.options.height;
-    const y = canvasOffsetY * (this.options.height / cssHeight);
+    const cssHeight = this.canvas.clientHeight || HEIGHT;
+    const y = canvasOffsetY * (HEIGHT / cssHeight);
     const { loBin, hiBin } = this.spectrogram;
-    const bin = hiBin - (y / this.options.height) * (hiBin - loBin);
+    const bin = hiBin - (y / HEIGHT) * (hiBin - loBin);
     const midi = Math.round(binMidi(bin));
     return noteDisplayName(sharpNoteName(midi));
   }
@@ -1012,7 +984,6 @@ export default class Visualizer {
     );
     if (visibleData.length < 2) return;
 
-    const { height } = this.options;
     const colors = this.getWaveformColors(visibleData);
 
     // Build segments of consecutive same-colored points
@@ -1041,14 +1012,14 @@ export default class Visualizer {
         if (seg.note !== prevNote) {
           const markerEnd = Math.min(x2, x1 + Visualizer.PITCH_ONSET_MARKER_WIDTH);
           this.ctx.fillStyle = onsetMarkerColor(color);
-          this.ctx.fillRect(x1, 0, markerEnd - x1, height);
+          this.ctx.fillRect(x1, 0, markerEnd - x1, HEIGHT);
 
           // Color already includes opacity from getWaveformColors
           this.ctx.fillStyle = color;
-          this.ctx.fillRect(markerEnd, 0, x2 - markerEnd, height);
+          this.ctx.fillRect(markerEnd, 0, x2 - markerEnd, HEIGHT);
         } else {
           this.ctx.fillStyle = color;
-          this.ctx.fillRect(x1, 0, x2 - x1, height);
+          this.ctx.fillRect(x1, 0, x2 - x1, HEIGHT);
         }
 
         prevNote = seg.note;
@@ -1060,8 +1031,6 @@ export default class Visualizer {
 
   private drawWaveform(data: LoudnessData[]): void {
     if (data.length < 2) return;
-
-    const { height, waveformColor, backgroundColor } = this.options;
 
     // Filter data to only include points in the current viewport
     const visibleData = data.filter(point =>
@@ -1075,8 +1044,8 @@ export default class Visualizer {
 
     this.setStats(this.maxLoudness);
 
-    const centerY = height / 2;
-    const maxAmplitude = height * 0.4; // Use 40% of height for each side (80% total)
+    const centerY = HEIGHT / 2;
+    const maxAmplitude = HEIGHT * 0.4; // Use 40% of height for each side (80% total)
 
     // The outline's upper half, and its mirror image below the center line
     const upper: Point[] = [];
@@ -1092,13 +1061,13 @@ export default class Visualizer {
     // then draw translucent waveform fill on top
     this.tracePath([...upper, ...lower.slice().reverse()]);
     this.ctx.closePath();
-    for (const fillColor of [backgroundColor, waveformColor + '20']) {
+    for (const fillColor of [BACKGROUND_COLOR, WAVEFORM_COLOR + '20']) {
       this.ctx.fillStyle = fillColor;
       this.ctx.fill();
     }
 
     // Draw outline on top of fills
-    this.ctx.strokeStyle = waveformColor;
+    this.ctx.strokeStyle = WAVEFORM_COLOR;
     this.ctx.lineWidth = 1;
     this.ctx.lineCap = 'round';
     this.ctx.lineJoin = 'round';
@@ -1120,16 +1089,14 @@ export default class Visualizer {
   }
 
   private drawVerticalLine(x: number): void {
-    this.drawLine([x, 0], [x, this.options.height]);
+    this.drawLine([x, 0], [x, HEIGHT]);
   }
 
   private drawHorizontalLine(y: number): void {
-    this.drawLine([0, y], [this.options.width, y]);
+    this.drawLine([0, y], [WIDTH, y]);
   }
 
   private drawMetronomeBeats(): void {
-    const { width } = this.options;
-
     // Draw beat markers
     this.ctx.lineWidth = 1;
 
@@ -1145,7 +1112,7 @@ export default class Visualizer {
         const x = this.timeToX(time);
 
         // Only draw if within canvas bounds and has a level
-        if (x >= 0 && x <= width && click.level > 0) {
+        if (x >= 0 && x <= WIDTH && click.level > 0) {
           this.ctx.strokeStyle = this.clickLines[click.level];
           this.drawVerticalLine(x);
         }
@@ -1156,10 +1123,8 @@ export default class Visualizer {
   private drawIntonation(): void {
     if (!this.tuner.tunerEnabled() || !this.intonationData) return;
 
-    // Time between each intonation sample, in ms
-    const toneIntervalMs = (60 / this.intonationData.sampleRate) * 1000;
-    const { height } = this.options;
-    const y0 = height / 2;
+    const { msPerPoint } = this.intonationData;
+    const y0 = HEIGHT / 2;
     let currentTime = 0;
 
     this.ctx.lineWidth = 2;
@@ -1171,7 +1136,7 @@ export default class Visualizer {
     this.intonationData.points.forEach(point => {
       if (point && currentTime >= this.viewStartTime && currentTime <= this.viewStartTime + this.viewDuration) {
         const x = this.timeToX(currentTime);
-        const y = y0 - (point.cents * height / 100);
+        const y = y0 - (point.cents * HEIGHT / 100);
 
         if (!pathStarted) {
           this.ctx.moveTo(x, y);
@@ -1187,7 +1152,7 @@ export default class Visualizer {
           pathStarted = false;
         }
       }
-      currentTime += toneIntervalMs;
+      currentTime += msPerPoint;
     });
 
     if (pathStarted) {

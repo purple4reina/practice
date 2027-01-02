@@ -120,7 +120,7 @@ describe("setClickHandler (click to add Custom Clicks)", () => {
 
   test("a click on a canvas drawn narrower than its pixel width maps through the scale", () => {
     const { visualizer, canvas, calls } = setup(0);
-    const width = (visualizer as any).options.width;
+    const width = (visualizer as any).canvas.width;
     Object.defineProperty(canvas, "clientWidth", { value: width / 2, configurable: true });
     canvas.dispatchEvent(mouse("mousedown", 100));
     canvas.dispatchEvent(mouse("mouseup", 100));
@@ -361,7 +361,7 @@ describe("playback cursor (time bar)", () => {
       v.draw();
       v.draw();
       const x = ctx.lineTo.mock.lastCall[0]; // the red line is drawn last
-      if (Math.abs(x / v.options.width - 0.9) > 0.01) frozen.push(i);
+      if (Math.abs(x / v.canvas.width - 0.9) > 0.01) frozen.push(i);
       visualizer.stopPlayback();
     }
     expect(frozen).toEqual([]);

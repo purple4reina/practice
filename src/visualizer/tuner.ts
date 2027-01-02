@@ -3,7 +3,7 @@ import { IntonationPoint, HOP_SIZE } from "../pitch-track";
 import type { PitchBatch } from "./pitch.worker";
 
 export interface IntonationData {
-  sampleRate: number;
+  msPerPoint: number;
   points: (IntonationPoint | null)[]; // grows from the start while the worker runs
   done: boolean;
 }
@@ -28,9 +28,7 @@ export class Tuner {
   analyze(audioBuffer: AudioBuffer, startSample: number, onUpdate: () => void): IntonationData {
     this.cancel();
     const data: IntonationData = {
-      // Time between data points = hopSize / sampleRate (seconds), expressed here
-      // as points-per-minute so downstream code can convert back to ms per point.
-      sampleRate: (60 * this.audioContextSampleRate) / HOP_SIZE,
+      msPerPoint: (HOP_SIZE / this.audioContextSampleRate) * 1000,
       points: [],
       done: false,
     };

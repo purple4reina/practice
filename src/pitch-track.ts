@@ -9,7 +9,7 @@ export interface IntonationPoint {
 }
 
 // --- Primary sliding-window grid ---------------------------------------------
-// These MUST stay fixed. IntonationData.sampleRate and the renderers' time
+// These MUST stay fixed. IntonationData.msPerPoint and the renderers' time
 // mapping (visualizer/index.ts) are derived from HOP_SIZE, and this grid is
 // aligned index-for-index with the loudness data (loudness-analyzer.ts also
 // hops by 512).

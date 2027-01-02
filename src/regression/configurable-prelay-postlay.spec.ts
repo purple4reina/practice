@@ -287,7 +287,7 @@ describe("click overlay stays on the recorded audio", () => {
       const colors = Object.values(v.clickLines);
       const times: number[] = [];
       canvas.lineTo.mockImplementation((x: number, y: number) => {
-        if (y === v.options.height && colors.includes(canvas.strokeStyle)) times.push(v.xToTime(x));
+        if (y === v.canvas.height && colors.includes(canvas.strokeStyle)) times.push(v.xToTime(x));
       });
       v.draw();
       return times;
