@@ -182,7 +182,7 @@ To add a block type, add its class to `BLOCK_CLASSES` in `src/blocks/index.ts` a
 - The processor code is the string `RECORDER_WORKLET_SOURCE`, which `getRecorderWorkletCode()` turns into a blob URL
 - `initialize()` falls back to `ScriptProcessorNode` if the worklet fails to load
 - `stop()` is asynchronous: it waits for audio that is captured but not yet delivered, so the end of the take is not lost
-- Recordings are stereo, up to 5 minutes long
+- Recordings are stereo, up to 20 minutes long. At the limit, `onMaxLength` ends the take and the page says why
 
 ### Video Recording
 

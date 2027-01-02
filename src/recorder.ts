@@ -38,7 +38,12 @@ export const RECORDER_WORKLET_SOURCE = `
   registerProcessor("recorder-worklet", RecorderWorklet);
 `;
 
+export const MAX_RECORDING_MINUTES = 20;  // audio is held uncompressed, ~23 MB a minute
+
 export default class RecorderDevice {
+  // Called when a take reaches the maximum length. The recorder is already stopping by then.
+  onMaxLength: () => void = () => {};
+
   private audioContext: AudioContext;
   private stream: MediaStream | null = null;
   private sourceNode: MediaStreamAudioSourceNode | null = null;
@@ -48,7 +53,7 @@ export default class RecorderDevice {
   private recordingDataL: Float32Array[] = [];
   private recordingDataR: Float32Array[] = [];
   private sampleRate: number = 44100;
-  private maxRecordingLength: number = 300; // 5 minutes max
+  private maxRecordingLength: number = MAX_RECORDING_MINUTES * 60; // seconds
   private stopFlushTimeoutMs: number = 250;
   private pendingStop: Promise<void> | null = null;
   private resolveFlush: (() => void) | null = null;
@@ -105,11 +110,7 @@ export default class RecorderDevice {
         this.recordingDataL.push(new Float32Array(event.data.audioDataL));
         this.recordingDataR.push(new Float32Array(event.data.audioDataR));
 
-        // Prevent memory overflow
-        if (this.recordingDataL.length > this.maxRecordingLength * this.sampleRate / 128) {
-          console.warn("Maximum recording length reached");
-          void this.stop();
-        }
+        this.checkLength(128);
       } else if (event.data.type === "stopped") {
         this.resolveFlush?.();
       }
@@ -130,15 +131,19 @@ export default class RecorderDevice {
         this.recordingDataL.push(new Float32Array(left));
         this.recordingDataR.push(new Float32Array(right));
 
-        // Prevent memory overflow
-        if (this.recordingDataL.length > this.maxRecordingLength * this.sampleRate / bufferSize) {
-          console.warn("Maximum recording length reached");
-          void this.stop();
-        }
+        this.checkLength(bufferSize);
       }
     };
 
     this.recordingNode = scriptNode as any; // Type hack for compatibility
+  }
+
+  // Prevents memory overflow. Audio still arriving during a stop is kept, but not reported.
+  private checkLength(chunkSize: number): void {
+    if (this.pendingStop) return;
+    if (this.recordingDataL.length <= this.maxRecordingLength * this.sampleRate / chunkSize) return;
+    void this.stop();
+    this.onMaxLength();
   }
 
   start() {

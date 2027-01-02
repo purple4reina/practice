@@ -253,3 +253,54 @@ describe("RecorderDevice.stop", () => {
     expect(buffer.getChannelData(0)[SP_BUFFER + 1]).toBeCloseTo(0.5);
   });
 });
+
+describe("the maximum recording length", () => {
+  // Long enough that the third chunk is the first one over the limit.
+  const limitToTwoChunks = (device: RecorderDevice, chunk: number) => {
+    (device as any).maxRecordingLength = 2 * chunk / 44100;
+  };
+
+  it("is 20 minutes", async () => {
+    expect((await makeDevice() as any).maxRecordingLength).toBe(20 * 60);
+  });
+
+  it.each([
+    ["worklet", false, QUANTUM],
+    ["ScriptProcessor", true, SP_BUFFER],
+  ])("stops, reports it once and keeps the audio (%s)", async (_, fallback, chunk) => {
+    addModuleFails = fallback;
+    const device = await makeDevice();
+    limitToTwoChunks(device, chunk);
+    const onMaxLength = vi.fn();
+    device.onMaxLength = onMaxLength;
+    const source = fallback ? scriptNode! : workletHarness!;
+    device.start();
+    await turns(2);
+
+    source.render(0.5);
+    source.render(0.5);
+    await turns(2);
+    expect(onMaxLength).not.toHaveBeenCalled();
+
+    source.render(0.5);
+    source.render(0.5);
+    await turns(6);
+    expect(onMaxLength).toHaveBeenCalledTimes(1);
+    await device.stop();
+    expect(device.getAudioBuffer()!.length).toBe(4 * chunk);
+  });
+
+  it("isn't reported when the take is already being stopped", async () => {
+    const device = await makeDevice();
+    limitToTwoChunks(device, QUANTUM);
+    const onMaxLength = vi.fn();
+    device.onMaxLength = onMaxLength;
+    device.start();
+    await turns(2);
+
+    for (let i = 0; i < 3; i++) workletHarness!.render(0.5);
+    await device.stop();
+    expect(onMaxLength).not.toHaveBeenCalled();
+    expect(device.getAudioBuffer()!.length).toBe(3 * QUANTUM);
+  });
+});

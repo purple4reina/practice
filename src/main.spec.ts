@@ -163,6 +163,29 @@ test("switching mid-recording ends it without auto-playing", async () => {
   expect(play).not.toHaveBeenCalled();
 });
 
+test("a take that reaches the maximum length ends, keeps its audio and says why", async () => {
+  await load("auto-play=false");
+  const message = document.getElementById("recording-message")!;
+  const idleTimers = vi.getTimerCount();
+  click("record");
+  await vi.advanceTimersByTimeAsync(6000);
+  expect(message.hidden).toBe(true);
+
+  start.mock.instances[0].onMaxLength();
+  await vi.advanceTimersByTimeAsync(25);  // the metronome's last tick
+  expect(message.hidden).toBe(false);
+  expect(message.textContent).toContain("20 minutes");
+  expect(document.getElementById("recording")!.style.display).toBe("none");
+  expect(vi.getTimerCount()).toBe(idleTimers);
+  click("play");
+  expect(play).toHaveBeenCalledTimes(1);
+
+  click("playing");
+  click("record");
+  await vi.advanceTimersByTimeAsync(200);
+  expect(message.hidden).toBe(true);
+});
+
 test("Scientific's blocks are the same after a visit to Basic", async () => {
   await load("");
   const blocks = () => document.getElementById("blocks")!.innerHTML;

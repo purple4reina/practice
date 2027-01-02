@@ -5,7 +5,7 @@ import Drone from "./drone";
 import CustomClicksBlock from "./blocks/custom-clicks-block";
 import LatencyCompensator from "./latency";
 import PlayerDevice from "./player";
-import RecorderDevice from "./recorder";
+import RecorderDevice, { MAX_RECORDING_MINUTES } from "./recorder";
 import Saves from "./saves";
 import Tapper from "./tapper";
 import VideoPlayerDevice from "./video-player";
@@ -100,6 +100,7 @@ class WebAudioRecorderController {
   private recording = false;
   private gettingReady = false;  // record() was called, but isn't shown as recording yet
   private capturing = false;  // the microphone (and camera) setup has been started
+  private recordingMessage = document.getElementById("recording-message") as HTMLElement;
   private addingClicksLabel = document.getElementById("adding-clicks-label") as HTMLElement;
 
   private recordSpeed = slideControls("rec-speed", {
@@ -126,6 +127,10 @@ class WebAudioRecorderController {
       toStart: () => this.seek(0),
       toggleBasic: () => this.basicMetronome.toggle(),
     });
+    this.recorder.onMaxLength = () => {
+      this.showRecordingMessage(`The recording stopped because it reached the limit of ${MAX_RECORDING_MINUTES} minutes.`);
+      void this.stopRecording();
+    };
     this.visualizer.onSeek = ms => this.seek(ms);
     this.visualizer.onAnalysisReady = () => this.tryAutoPlay();
     this.clipSettings = this.getClipSettings();
@@ -332,6 +337,11 @@ class WebAudioRecorderController {
     );
   }
 
+  private showRecordingMessage(message: string | null): void {
+    this.recordingMessage.textContent = message ?? "";
+    this.recordingMessage.hidden = !message;
+  }
+
   async record(): Promise<void> {
     if (this.gettingReady) return;  // a second run would overwrite the first one's timers
     this.gettingReady = true;
@@ -345,6 +355,7 @@ class WebAudioRecorderController {
   private async startRecording(): Promise<void> {
     this.stopAddClicks();
     this.cancelAutoPlay();
+    this.showRecordingMessage(null);
     this.recording = true;
     if (this.audioContext.state === "suspended") {
       await this.audioContext.resume();
@@ -460,6 +471,7 @@ class WebAudioRecorderController {
   // endRecording() does for a recording.
   private loadCapturedClip(audioBuffer: AudioBuffer): void {
     this.endPlaying(false);
+    this.showRecordingMessage(null);
     this.clipSettings = this.getClipSettings();
     this.clip = Clip.fromCapture(this.clipSettings, audioBuffer);
     this.clip.silenceOffsetMs = LoudnessAnalyzer.findFirstSoundMs(audioBuffer);
