@@ -1,14 +1,10 @@
 import { expect, describe, test, beforeEach, afterEach, vi } from "vitest";
-import Visualizer from "./index";
+import type Visualizer from "./index";
 import { SPECTROGRAM_LUT } from "./spectrogram-view";
 import { Clip } from "../clips";
 import { resetDom } from "../test-support/dom";
 import { installFakeCanvasContext } from "../test-support/fake-canvas";
-
-class FakeAudioContext {
-  sampleRate = 44100;
-  currentTime = 0;
-}
+import { newVisualizer } from "../test-support/scenario";
 
 function silentBuffer(durationMs: number, sampleRate = 44100) {
   const length = Math.round((durationMs / 1000) * sampleRate);
@@ -40,7 +36,7 @@ beforeEach(() => {
 describe("Visualizer total duration (the tail-end-click visibility bug)", () => {
   test("reaches (within one analysis window of) the real recorded buffer's end", () => {
     const clip = fakeClip({ audioBuffer: silentBuffer(500) });
-    const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    const visualizer = newVisualizer();
 
     visualizer.drawVisualization(clip, 0);
 
@@ -56,7 +52,7 @@ describe("Visualizer total duration (the tail-end-click visibility bug)", () => 
       audioBuffer: silentBuffer(500),
       scheduledDurationMs: 5000, // wildly overshoots the real 500ms buffer
     });
-    const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    const visualizer = newVisualizer();
 
     visualizer.drawVisualization(clip, 0);
 
@@ -65,7 +61,7 @@ describe("Visualizer total duration (the tail-end-click visibility bug)", () => 
 
   test("still reflects the loudness-derived length when it's the larger of the two", () => {
     const clip = fakeClip({ audioBuffer: silentBuffer(2000) });
-    const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    const visualizer = newVisualizer();
 
     visualizer.drawVisualization(clip, 0);
 
@@ -78,7 +74,7 @@ describe("Visualizer total duration (the tail-end-click visibility bug)", () => 
       playClicks: [{ delay: 350, level: 1, started: true, recording: true }],
       clickOffsetMs: 490, // lands the click right at the buffer's real tail
     });
-    const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    const visualizer = newVisualizer();
 
     visualizer.drawVisualization(clip, 0);
 
@@ -87,7 +83,7 @@ describe("Visualizer total duration (the tail-end-click visibility bug)", () => 
 
   test("accounts for the skip-silence offset when computing the real buffer length", () => {
     const clip = fakeClip({ audioBuffer: silentBuffer(1000) });
-    const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    const visualizer = newVisualizer();
 
     visualizer.drawVisualization(clip, 400); // skip the first 400ms
 
@@ -104,7 +100,7 @@ describe("setClickHandler (click to add Custom Clicks)", () => {
   };
 
   function setup(clickOffsetMs: number) {
-    const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    const visualizer = newVisualizer();
     visualizer.drawVisualization(fakeClip({ clickOffsetMs }), 0);
     const canvas = document.getElementById("waveform-canvas") as HTMLCanvasElement;
     const calls: number[] = [];
@@ -151,7 +147,7 @@ describe.each([400, 1600])("dragging and zooming a canvas shown %ipx wide", (css
   const LEFT = 30; // the canvas's position on the page
 
   function setup() {
-    const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    const visualizer = newVisualizer();
     visualizer.drawVisualization(fakeClip({ audioBuffer: silentBuffer(60000), scheduledDurationMs: 60000 }), 0);
     const v = visualizer as any;
     v.viewStartTime = 25000;
@@ -222,7 +218,7 @@ describe("the loudest value", () => {
   };
 
   test("follows the clip being shown", () => {
-    const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    const visualizer = newVisualizer();
     visualizer.drawVisualization(clipAt(0.5), 0);
     expect(maxVol()).toContain("Max Vol: 500");
     visualizer.drawVisualization(clipAt(0.25), 0);
@@ -234,7 +230,7 @@ describe("the loudest value", () => {
 
 describe("refreshClicks", () => {
   test("redraws the clicks without moving the view", () => {
-    const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    const visualizer = newVisualizer();
     visualizer.drawVisualization(fakeClip({ audioBuffer: silentBuffer(60000), scheduledDurationMs: 60000 }), 0);
     (visualizer as any).viewStartTime = 25000;
     (visualizer as any).viewDuration = 10000;
@@ -248,7 +244,7 @@ describe("refreshClicks", () => {
 
 describe("playback cursor (time bar)", () => {
   function setup(durationMs = 10000) {
-    const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    const visualizer = newVisualizer();
     visualizer.drawVisualization(fakeClip({ audioBuffer: silentBuffer(durationMs), scheduledDurationMs: durationMs }), 0);
     return visualizer;
   }
@@ -377,13 +373,13 @@ describe("sticky zoom across takes", () => {
   const viewDuration = (v: Visualizer) => (v as any).viewDuration as number;
 
   test("a take longer than the default viewport opens at the default viewport", () => {
-    const v = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    const v = newVisualizer();
     take(v, 20000);
     expect(viewDuration(v)).toBeLessThan(20000);
   });
 
   test("zooming out to the whole take keeps the whole take in view on the next take", () => {
-    const v = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    const v = newVisualizer();
     take(v, 20000);
     pinch(v, 60, 20); // zoom all the way out
     expect(viewDuration(v)).toBe(20000);
@@ -392,7 +388,7 @@ describe("sticky zoom across takes", () => {
   });
 
   test("the zoom survives listening to the take", () => {
-    const v = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    const v = newVisualizer();
     take(v, 20000);
     pinch(v, 60, 20);
     v.startPlayback(1, 0);
@@ -402,7 +398,7 @@ describe("sticky zoom across takes", () => {
   });
 
   test("the zoom keeps the same fraction of a faster (shorter) take in view", () => {
-    const v = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    const v = newVisualizer();
     take(v, 24000);
     pinch(v, 60, 20);
     expect(viewDuration(v)).toBe(24000);
@@ -411,7 +407,7 @@ describe("sticky zoom across takes", () => {
   });
 
   test("a partial zoom keeps the same fraction across takes", () => {
-    const v = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    const v = newVisualizer();
     take(v, 24000);
     pinch(v, -30, 5); // zoom in
     const fraction = viewDuration(v) / 24000;
@@ -422,7 +418,7 @@ describe("sticky zoom across takes", () => {
 
 describe("pitch colors behind the spectrogram", () => {
   function drawOrder(detection: boolean) {
-    const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext) as any;
+    const visualizer = newVisualizer() as any;
     visualizer.drawVisualization(fakeClip(), 0);
     visualizer.type = "spectrogram";
     visualizer.tuner.detectionEnabled = () => detection;
@@ -473,7 +469,7 @@ describe("background analysis", () => {
   });
 
   function setup(pitch = true) {
-    const v = new Visualizer(new FakeAudioContext() as unknown as AudioContext) as any;
+    const v = newVisualizer() as any;
     v.tuner.detectionEnabled = () => pitch;
     v.onAnalysisReady = vi.fn();
     return v;

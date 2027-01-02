@@ -7,11 +7,16 @@ import { encodeClicksText } from "../blocks/custom-clicks";
 import BlockManager from "../blocks";
 import QueryParams from "../query-params";
 import { ClipSettings, Clip } from "../clips";
+import Visualizer from "../visualizer";
 import { resetDom } from "./dom";
 
 export class FakeAudioContext {
   sampleRate = 44100;
   currentTime = 0;
+}
+
+export function newVisualizer(): Visualizer {
+  return new Visualizer(new FakeAudioContext() as unknown as AudioContext);
 }
 
 export function realishAudioBuffer(durationMs: number, sampleRate = 44100): AudioBuffer {

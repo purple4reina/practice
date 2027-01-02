@@ -1,15 +1,10 @@
 import { expect, describe, test, beforeEach, vi } from "vitest";
-import Visualizer from "./index";
 import { IntonationPoint } from "./pitch-track";
 import { IntonationData } from "./tuner";
 import QueryParams from "../query-params";
 import { resetDom } from "../test-support/dom";
 import { installFakeCanvasContext } from "../test-support/fake-canvas";
-
-class FakeAudioContext {
-  sampleRate = 44100;
-  currentTime = 0;
-}
+import { newVisualizer } from "../test-support/scenario";
 
 // Time (ms) -> intonation-track index, matching Visualizer's own
 // `(60 / intonationData.sampleRate) * 1000` hop-interval math. 600 "points per
@@ -63,7 +58,7 @@ describe("pitch hover tooltip", () => {
   test("stays hidden until the hover delay elapses, then names the note under the cursor", () => {
     vi.useFakeTimers();
     try {
-      const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+      const visualizer = newVisualizer();
       enablePitchDetection();
       (visualizer as any).intonationData = fakeIntonationData([
         null,
@@ -87,7 +82,7 @@ describe("pitch hover tooltip", () => {
   test("tracks the cursor and updates immediately once armed, without re-arming the delay", () => {
     vi.useFakeTimers();
     try {
-      const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+      const visualizer = newVisualizer();
       enablePitchDetection();
       (visualizer as any).intonationData = fakeIntonationData([
         fakePoint("D#4"), // index 0 -> 0ms
@@ -110,7 +105,7 @@ describe("pitch hover tooltip", () => {
   test("mouseleave hides the tooltip and cancels a pending delay", () => {
     vi.useFakeTimers();
     try {
-      const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+      const visualizer = newVisualizer();
       enablePitchDetection();
       (visualizer as any).intonationData = fakeIntonationData([fakePoint("D#4")]);
 
@@ -128,7 +123,7 @@ describe("pitch hover tooltip", () => {
   test("stays hidden when pitch detection is off, even after the delay elapses", () => {
     vi.useFakeTimers();
     try {
-      const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+      const visualizer = newVisualizer();
       // detection left off
       (visualizer as any).intonationData = fakeIntonationData([fakePoint("D#4")]);
 
@@ -144,7 +139,7 @@ describe("pitch hover tooltip", () => {
   test("hides over a gap with no detected pitch, but stays armed for the next position", () => {
     vi.useFakeTimers();
     try {
-      const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+      const visualizer = newVisualizer();
       enablePitchDetection();
       (visualizer as any).intonationData = fakeIntonationData([
         null,             // index 0 -> 0ms: gap
@@ -168,7 +163,7 @@ describe("pitch hover tooltip", () => {
     document.body.classList.add("touch-mode");
     vi.useFakeTimers();
     try {
-      const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+      const visualizer = newVisualizer();
       enablePitchDetection();
       (visualizer as any).intonationData = fakeIntonationData([fakePoint("D#4")]);
 

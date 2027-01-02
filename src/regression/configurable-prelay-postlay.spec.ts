@@ -21,7 +21,6 @@
 //      stops and any clicks after "stop" have sounded. It used to reuse the
 //      prelay as that grace, so a 0ms prelay left no grace.
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import Visualizer from "../visualizer";
 import { PlaybackMetronome, RecordingMetronome } from "../metronome";
 import { Synth } from "../synth";
 import { ClipSettings, Clip } from "../clips";
@@ -29,6 +28,7 @@ import { installFakeCanvasContext } from "../test-support/fake-canvas";
 import { resetDom } from "../test-support/dom";
 import {
   FakeAudioContext,
+  newVisualizer,
   buildScenario,
   groundTruthBufferPositions,
   groundTruthLastRecordedClickEndMs,
@@ -300,7 +300,7 @@ describe("click overlay stays on the recorded audio", () => {
       { prelayMs: 0, skipMs: 40, firstClick: 25 },
     ])("visualizer: prelay=$prelayMs skip-silence=$skipMs draws the first click at $firstClick ms", ({ prelayMs, skipMs, firstClick }) => {
       const { clip } = buildScenario(HAND_CHECKED, 1, 165, { prelayMs });
-      const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+      const visualizer = newVisualizer();
       visualizer.drawVisualization(clip, skipMs);
       const [first, second] = drawnClickTimes(visualizer);
       expect(first).toBeCloseTo(firstClick, 6);
@@ -329,7 +329,7 @@ describe("click overlay stays on the recorded audio", () => {
         for (const prelayMs of [0, 250, 1000]) {
           for (const postlayMs of [100, 350, 2000]) {
             const { clip } = buildScenario(params, 0.55, 165, { prelayMs, postlayMs });
-            const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+            const visualizer = newVisualizer();
             visualizer.drawVisualization(clip, 0);
             const v = visualizer as any;
             const stamps: number[] = [...v.recordedClicks()].map(c => c.time);

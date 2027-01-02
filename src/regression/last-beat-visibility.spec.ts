@@ -23,9 +23,8 @@
 // baseline, so at the default it equals the setting exactly
 // (configurable-prelay-postlay.spec.ts).
 import { expect, describe, test } from "vitest";
-import Visualizer from "../visualizer";
 import { installFakeCanvasContext } from "../test-support/fake-canvas";
-import { FakeAudioContext, buildScenario, groundTruthBufferPositions } from "../test-support/scenario";
+import { buildScenario, groundTruthBufferPositions, newVisualizer } from "../test-support/scenario";
 
 describe("scenario 1: start/metronome/subdivision(4,8)/beats(2)/record/beats(1)/stop/beats(1)/done", () => {
   const params: [string, string][] = [
@@ -46,7 +45,7 @@ describe("scenario 1: start/metronome/subdivision(4,8)/beats(2)/record/beats(1)/
     const lastReal = truth[truth.length - 1];
 
     installFakeCanvasContext();
-    const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    const visualizer = newVisualizer();
     visualizer.drawVisualization(clip, 0);
     const v = visualizer as any;
 
@@ -78,7 +77,7 @@ describe("scenario 2: pattern + two subdivision blocks + two midi blocks", () =>
     const lastReal = truth[truth.length - 1];
 
     installFakeCanvasContext();
-    const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    const visualizer = newVisualizer();
     visualizer.drawVisualization(clip, 0);
     const v = visualizer as any;
 

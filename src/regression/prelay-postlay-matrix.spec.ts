@@ -18,12 +18,11 @@
 // affected by what's recorded in between, and never affected by content
 // placed after "stop" or by the user's hardware-latency-compensation setting.
 import { expect, describe, test } from "vitest";
-import Visualizer from "../visualizer";
 import type BlockManager from "../blocks";
 import type { ClipSettings } from "../clips";
 import { installFakeCanvasContext } from "../test-support/fake-canvas";
 import {
-  FakeAudioContext,
+  newVisualizer,
   buildScenario,
   groundTruthBufferPositions,
   groundTruthLastRecordedClickEndMs,
@@ -316,7 +315,7 @@ describe("end-to-end: first and last recorded clicks always render within the dr
     const lastReal = truth[truth.length - 1];
 
     installFakeCanvasContext();
-    const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    const visualizer = newVisualizer();
     visualizer.drawVisualization(clip, 0);
     const v = visualizer as any;
 
