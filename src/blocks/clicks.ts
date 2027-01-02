@@ -61,6 +61,13 @@ export interface Click {
   midiNotes?: MidiNote[],
 }
 
+// The notes whose switch is on now.
+export function enabledNotes(notes: MidiNote[]): MidiNote[] {
+  return notes
+    .filter(note => note.enabled?.() ?? true)
+    .map(({ enabled, ...note }) => note);
+}
+
 // Yields the click, or holds it if an accelerando is open. Held clicks are timed for
 // the steady tempo. The Metronome block that closes the accelerando retimes them and
 // their MIDI notes; if there is none, they play as they are.

@@ -15,7 +15,7 @@ import StopBlock from "./stop-block";
 import StopRecordingBlock from "./stop-recording-block";
 import SubdivisionBlock from "./subdivision-block";
 import { IBlock, parseBlockOpts } from "./block";
-import { ClickState, Click } from "./clicks";
+import { ClickState, Click, enabledNotes } from "./clicks";
 import { sleep } from "../utils";
 
 // BlockManager closes every click list with one synthetic final downbeat. It is
@@ -214,10 +214,16 @@ export default class BlockManager {
   }
 
   public recordClicks(): Click[] {
-    return this.clickIntervalGen("record");
+    return this.clickIntervalGen("record")();
   }
 
   public playClicks(): Click[] {
+    return this.playClicksForTake()();
+  }
+
+  // The playback clicks for the blocks as they are now. Each call of the result
+  // gives the same clicks, with the notes of the MIDI blocks whose Playback is on then.
+  public playClicksForTake(): () => Click[] {
     return this.clickIntervalGen("play");
   }
 
@@ -245,22 +251,19 @@ export default class BlockManager {
     this.onPlaybackChanged?.();
   }
 
-  private clickIntervalGen(phase: "record" | "play"): Click[] {
+  private clickIntervalGen(phase: "record" | "play"): () => Click[] {
     const clicks: Click[] = [];
     const state = new ClickState(phase);
     let lastRecording = false;
     // The end marker is a beat like any other, so it takes the next note of any MIDI
     // notation that has one more note than the blocks gave it beats.
-    const endMarker = (): Click => {
-      const [finalNote] = state.getMidiNotesForBeat(END_MARKER_MS);
-      return {
-        delay: END_MARKER_MS,
-        level: state.getLevel(),
-        started: true,
-        recording: false,  // set below, once the last click is known
-        midiNotes: finalNote ? [{ ...finalNote, offsetMs: 0, durationMs: END_MARKER_MS }] : undefined,
-      };
-    };
+    const endMarker = (): Click => ({
+      delay: END_MARKER_MS,
+      level: state.getLevel(),
+      started: true,
+      recording: false,  // set below, once the last click is known
+      midiNotes: state.getMidiNotesForBeat(END_MARKER_MS),
+    });
     let marker: Click | null = null;
     const addClick = (click: Click) => {
       if (click.started && (phase == "record" || click.recording)) {
@@ -281,8 +284,17 @@ export default class BlockManager {
     }
     // Without a closing Metronome block, an accelerando has no effect.
     state.accel.clicks.forEach(addClick);
-    clicks.push({ ...(marker ?? endMarker()), recording: lastRecording });
-    return clicks;
+    const lastClick = { ...(marker ?? endMarker()), recording: lastRecording };
+    return () => {
+      const [finalNote] = enabledNotes(lastClick.midiNotes ?? []);
+      return [
+        ...clicks.map(click => click.midiNotes ? { ...click, midiNotes: enabledNotes(click.midiNotes) } : click),
+        {
+          ...lastClick,
+          midiNotes: finalNote ? [{ ...finalNote, offsetMs: 0, durationMs: END_MARKER_MS }] : undefined,
+        },
+      ];
+    };
   }
 
   private updateQueryParams() {

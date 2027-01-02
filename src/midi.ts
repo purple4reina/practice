@@ -4,6 +4,7 @@ export interface MidiNote {
   frequency: number;
   offsetMs: number;
   durationMs: number;
+  enabled?: () => boolean;  // its block's Playback switch; see enabledNotes()
 }
 
 interface ParsedNote {
@@ -119,7 +120,7 @@ export class MidiSequencer {
   private noteIndex: number = 0;
   private beatsIntoCurrentNote: number = 0;
 
-  constructor(notes: ParsedNote[]) {
+  constructor(notes: ParsedNote[], private enabled?: () => boolean) {
     this.notes = notes;
   }
 
@@ -152,6 +153,7 @@ export class MidiSequencer {
           frequency: currentNote.frequency,
           offsetMs: noteStartMs - portionStartMs,
           durationMs: noteEndMs - noteStartMs,
+          enabled: this.enabled,
         });
       }
 

@@ -13,6 +13,8 @@ const STOP_GRACE_MS = 100;
 export class ClipSettings {
   public recordClicks: Click[];
   public playClicks: Click[];
+  // `playClicks` with the MIDI notes that are switched on now.
+  public currentPlayClicks: () => Click[] = () => this.playClicks;
 
   public recordSpeed: number;
   public recordingPrelay: number;  // ms kept before the first click
@@ -96,6 +98,7 @@ export class ClipSettings {
 export class Clip {
   public audioBuffer: AudioBuffer;
   public playClicks: Click[];
+  public currentPlayClicks: () => Click[];
   public recordSpeed: number;
   public latency: number = 0;
   public videoBlob: Blob | null = null;
@@ -113,7 +116,8 @@ export class Clip {
 
   constructor(settings: ClipSettings, audioBuffer: AudioBuffer) {
     this.audioBuffer = audioBuffer;
-    this.playClicks = settings.playClicks;
+    this.currentPlayClicks = settings.currentPlayClicks;
+    this.playClicks = settings.currentPlayClicks();  // a switch may have changed during the take
     this.recordSpeed = settings.recordSpeed;
     this.latency = settings.latency;
     this.clickOffsetMs = settings.latency + settings.recordingPrelay - LATENCY_TUNED_PRELAY_MS;

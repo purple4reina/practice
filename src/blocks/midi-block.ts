@@ -123,8 +123,7 @@ export default class MidiBlock extends Block {
   }
 
   *clickIntervalGen(phase: "record" | "play", state: ClickState) {
-    const enabled = phase === 'record' ? this.recEnable() : this.playEnable();
-    if (!enabled) return;
+    if (phase === "record" && !this.recEnable()) return;
 
     const notes = parseLilypond(this.notation(), this.timeSig());
     if (notes === null || notes.length === 0) return;
@@ -135,7 +134,8 @@ export default class MidiBlock extends Block {
       frequency: note.frequency === null ? null : transposeFrequency(note.frequency, semitones),
     }));
 
-    state.midiSequencers.push(new MidiSequencer(transposedNotes));
+    // In playback the switch can change after the clicks are made, so its notes are always included.
+    state.midiSequencers.push(new MidiSequencer(transposedNotes, phase === "play" ? this.playEnable : undefined));
   }
 
   getOpts(): any {

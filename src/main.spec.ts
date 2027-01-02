@@ -406,6 +406,110 @@ describe("Recording Speed never goes below 1%", () => {
   });
 });
 
+describe("toggling a MIDI block's Playback switch", () => {
+  const midi = (notation: string, playEnable: boolean) =>
+    `midi=${encodeURIComponent(encodeURIComponent(`timeSig:4 notation:${notation} recEnable:false playEnable:${playEnable} transpose:C`))}`;
+  const blocks = (...midis: string[]) =>
+    `auto-play=false&start=&metronome=bpm%253A60&${midis.join("&")}&record=&beats=count%253A4&stop=&done=`;
+  const toggle = (index = 0) =>
+    document.querySelectorAll<HTMLInputElement>('#blocks [id$="-play-enable"]')[index].click();
+  const setInput = (selector: string, value: string) => {
+    const input = document.querySelector<HTMLInputElement>(`#blocks ${selector}`)!;
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  const setBpm = (bpm: string) => setInput('[id$="-bpm-val"]', bpm);
+
+  // What the next playback is given: its click lengths, and the MIDI numbers of its notes.
+  async function played() {
+    const { PlaybackMetronome } = await import("./metronome");
+    const metronome = vi.spyOn(PlaybackMetronome.prototype, "start").mockImplementation(() => {});
+    click("play");
+    const { playClicks } = metronome.mock.calls[metronome.mock.calls.length - 1][1];
+    click("playing");
+    return {
+      delays: playClicks.map(c => c.delay),
+      notes: playClicks.flatMap(c => c.midiNotes ?? [])
+        .map(n => Math.round(69 + 12 * Math.log2(n.frequency! / 440))),
+    };
+  }
+
+  async function take(query: string, during = () => {}) {
+    await load(query);
+    click("record");
+    await vi.advanceTimersByTimeAsync(1000);
+    during();
+    click("recording");
+    await vi.advanceTimersByTimeAsync(0);
+  }
+
+  const DELAYS = [1000, 1000, 1000, 1000, 350];
+  const C_TO_G = [60, 62, 64, 65, 67];
+
+  test("turns the take's notes on and off", async () => {
+    await take(blocks(midi("c4+d+e+f+g", false)));
+    expect(await played()).toEqual({ delays: DELAYS, notes: [] });
+    toggle();
+    expect(await played()).toEqual({ delays: DELAYS, notes: C_TO_G });
+    toggle();
+    expect(await played()).toEqual({ delays: DELAYS, notes: [] });
+  });
+
+  test("keeps the take's click times and notes after the blocks are edited", async () => {
+    await take(blocks(midi("c4+d+e+f+g", false)));
+    setBpm("120");
+    setInput('[id$="-notation"]', "a4 a a a a");
+    expect(new URLSearchParams(window.location.search).get("metronome")).toContain("120");
+    toggle();
+    expect(await played()).toEqual({ delays: DELAYS, notes: C_TO_G });
+  });
+
+  test("changes only that block's notes", async () => {
+    await take(blocks(midi("c4+d+e+f", false), midi("g4+g+g+g", true)));
+    expect((await played()).notes).toEqual([67, 67, 67, 67]);
+    toggle(0);
+    expect((await played()).notes).toEqual([60, 67, 62, 67, 64, 67, 65, 67]);
+    toggle(1);
+    expect((await played()).notes).toEqual([60, 62, 64, 65]);
+  });
+
+  test("gives the closing downbeat to the first block that is on", async () => {
+    await take(blocks(midi("c4+d+e+f+g", false), midi("c4+d+e+f+a", true)));
+    expect((await played()).notes.slice(-1)).toEqual([69]);
+    toggle(0);
+    expect((await played()).notes.slice(-1)).toEqual([67]);
+  });
+
+  test("does nothing to a take made before the block was added", async () => {
+    await take(blocks());
+    document.querySelector<HTMLButtonElement>('.block-beats .insert-above button[value="midi"]')!.click();
+    setInput('[id$="-notation"]', "c4 d e f");
+    toggle();
+    expect(await played()).toEqual({ delays: DELAYS, notes: [] });
+  });
+
+  test("during a recording applies to that take", async () => {
+    await take(blocks(midi("c4+d+e+f+g", false)), toggle);
+    expect((await played()).notes).toEqual(C_TO_G);
+  });
+
+  test("still follows the blocks for a captured clip", async () => {
+    let loadClip: any;
+    vi.doMock("./youtube-capture", () => ({
+      default: class { constructor(_: any, onCapture: any) { loadClip = onCapture; } },
+    }));
+    (navigator.mediaDevices as any).getDisplayMedia = () => {};
+    await load(blocks(midi("c4+d+e+f+g", false)));
+    await vi.dynamicImportSettled();
+    vi.doUnmock("./youtube-capture");
+    loadClip(realishAudioBuffer(1000));
+    setBpm("120");
+    toggle();
+    expect(await played()).toEqual({ delays: [500, 500, 500, 500, 350], notes: C_TO_G });
+  });
+});
+
 describe("auto-play after a recording", () => {
   let workers: any[];
 

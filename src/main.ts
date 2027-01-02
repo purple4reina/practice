@@ -339,15 +339,17 @@ class WebAudioRecorderController {
     return (this.clip && this.skipSilence()) ? this.clip.silenceOffsetMs : 0;
   }
 
+  // A MIDI block's Playback was switched.
   private refreshPlayClicks(): void {
     if (!this.clip) return;
-    this.clip.playClicks = this.blockManager.playClicks();
+    this.clip.playClicks = this.clip.captured ? this.blockManager.playClicks() : this.clip.currentPlayClicks();
   }
 
   private getClipSettings(): ClipSettings {
-    return new ClipSettings(
+    const currentPlayClicks = this.blockManager.playClicksForTake();
+    const settings = new ClipSettings(
       this.blockManager.recordClicks(),
-      this.blockManager.playClicks(),
+      currentPlayClicks(),
       this.recordSpeed() / 100,
       this.audioLatencyCompensator.getLatency(),
       this.videoEnabled() && this.videoRecorder.isInitialized(),
@@ -355,6 +357,8 @@ class WebAudioRecorderController {
       this.pads.prelay(),
       this.pads.postlay(),
     );
+    settings.currentPlayClicks = currentPlayClicks;
+    return settings;
   }
 
   private showRecordingMessage(message: string | null): void {
