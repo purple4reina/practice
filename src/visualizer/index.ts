@@ -222,7 +222,7 @@ export default class Visualizer {
   private tooltipEl = document.getElementById('pitch-tooltip') as HTMLElement;
   private tooltipTimer: number | null = null; // pending "arm" timeout; null once armed or idle
   private tooltipArmed: boolean = false; // delay has elapsed - track the cursor with no further delay
-  private lastMouseX: number = 0; // canvas-space (offsetX), not CSS pixels
+  private lastMouseX: number = 0; // CSS pixels (offsetX)
   private lastMouseY: number = 0;
 
   constructor(audioContext: AudioContext) {
@@ -327,10 +327,7 @@ export default class Visualizer {
       const handler = this.clickHandler;
       if (handler && !this.isPlaybackActive && this.clickDownX !== null
           && Math.abs(e.offsetX - this.clickDownX) <= Visualizer.CLICK_SLOP_PX) {
-        // offsetX is in CSS pixels; xToTime wants canvas pixels.
-        const cssWidth = this.canvas.clientWidth || this.options.width;
-        const canvasX = e.offsetX * (this.options.width / cssWidth);
-        handler((this.xToTime(canvasX) - this.latency) * this.recordSpeed);
+        handler((this.xToTime(this.cssToCanvasX(e.offsetX)) - this.latency) * this.recordSpeed);
       }
       this.clickDownX = null;
     });
@@ -341,7 +338,7 @@ export default class Visualizer {
         e.preventDefault();
         const clampedDeltaY = Math.max(-WHEEL_ZOOM_MAX_DELTA, Math.min(WHEEL_ZOOM_MAX_DELTA, e.deltaY));
         const zoomFactor = Math.pow(WHEEL_ZOOM_SENSITIVITY, clampedDeltaY);
-        this.zoom(zoomFactor, e.offsetX);
+        this.zoom(zoomFactor, this.cssToCanvasX(e.offsetX));
       }
     }, { passive: false });
 
@@ -461,17 +458,13 @@ export default class Visualizer {
     this.tooltipEl.hidden = true;
   }
 
-  // canvasOffsetX is in canvas-backing-pixel space (e.offsetX, or e.offsetX scaled -
-  // see setupMouseEvents/handleTouchMove for the same offsetX-is-not-CSS-space caveat
-  // that applies throughout this class).
-  private detectedNoteAt(canvasOffsetX: number): string | null {
+  // cssX is in CSS pixels from the canvas's left edge, like a mouse event's offsetX.
+  private detectedNoteAt(cssX: number): string | null {
     if (!this.tuner.detectionEnabled() || !this.intonationData || this.intonationData.points.length === 0) {
       return null;
     }
 
-    const cssWidth = this.canvas.clientWidth || this.options.width;
-    const canvasX = canvasOffsetX * (this.options.width / cssWidth);
-    const time = this.xToTime(canvasX);
+    const time = this.xToTime(this.cssToCanvasX(cssX));
 
     const toneIntervalMs = (60 / this.intonationData.sampleRate) * 1000;
     const index = Math.round(time / toneIntervalMs);
@@ -517,7 +510,7 @@ export default class Visualizer {
     if (!this.isDragging) return;
 
     const deltaX = e.offsetX - this.dragStartX;
-    const deltaTime = (deltaX / this.options.width) * this.viewDuration;
+    const deltaTime = (this.cssToCanvasX(deltaX) / this.options.width) * this.viewDuration;
 
     // Calculate new view start time (dragging left moves forward in time, right moves backward)
     const newViewStartTime = this.dragStartViewTime - deltaTime;
@@ -593,7 +586,7 @@ export default class Visualizer {
       if (this.lastPinchDistance > 0) {
         const rawFactor = this.lastPinchDistance / currentDistance;
         const zoomFactor = Math.max(1 / MAX_SINGLE_STEP_ZOOM_FACTOR, Math.min(MAX_SINGLE_STEP_ZOOM_FACTOR, rawFactor));
-        this.zoom(zoomFactor, this.pinchCenterX);
+        this.zoom(zoomFactor, this.cssToCanvasX(this.pinchCenterX));
       }
 
       this.lastPinchDistance = currentDistance;
@@ -604,7 +597,7 @@ export default class Visualizer {
       const offsetX = touch.clientX - rect.left;
 
       const deltaX = offsetX - this.dragStartX;
-      const deltaTime = (deltaX / this.options.width) * this.viewDuration;
+      const deltaTime = (this.cssToCanvasX(deltaX) / this.options.width) * this.viewDuration;
       const newViewStartTime = this.dragStartViewTime - deltaTime;
 
       const maxViewStartTime = Math.max(0, this.totalDuration - this.viewDuration);
@@ -625,14 +618,14 @@ export default class Visualizer {
     }
   }
 
-  private zoom(factor: number, centerX: number): void {
+  private zoom(factor: number, centerCanvasX: number): void {
     if (!this.totalDuration) return;
 
     const oldViewDuration = this.viewDuration;
     const oldViewStartTime = this.viewStartTime;
 
     // Calculate the time point at the center of the zoom
-    const centerTime = this.viewStartTime + (centerX / this.options.width) * this.viewDuration;
+    const centerTime = this.viewStartTime + (centerCanvasX / this.options.width) * this.viewDuration;
 
     // Calculate new view duration with better bounds checking
     let newViewDuration = this.viewDuration * factor;
@@ -645,7 +638,7 @@ export default class Visualizer {
     if (Math.abs(newViewDuration - this.viewDuration) < this.viewDuration * 0.001) return; // Prevent tiny changes
 
     // Calculate new view start time to keep the center point stable
-    const centerRatio = centerX / this.options.width;
+    const centerRatio = centerCanvasX / this.options.width;
     let newViewStartTime = centerTime - (newViewDuration * centerRatio);
 
     // Apply bounds more carefully
@@ -1116,6 +1109,13 @@ export default class Visualizer {
 
   private timeToX(timestamp: number): number {
     return ((timestamp - this.viewStartTime) / this.viewDuration) * this.options.width;
+  }
+
+  // Mouse and touch positions are in CSS pixels, but the canvas is drawn
+  // options.width pixels wide and stretched to fit the page.
+  private cssToCanvasX(cssX: number): number {
+    const cssWidth = this.canvas.clientWidth || this.options.width;
+    return cssX * (this.options.width / cssWidth);
   }
 
   private xToTime(canvasX: number): number {

@@ -145,6 +145,73 @@ describe("setClickHandler (click to add Custom Clicks)", () => {
   });
 });
 
+// The canvas is 800px wide inside, but CSS stretches it to fit the page.
+describe.each([400, 1600])("dragging and zooming a canvas shown %ipx wide", (cssWidth) => {
+  const LEFT = 30; // the canvas's position on the page
+
+  function setup() {
+    const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    visualizer.drawVisualization(fakeClip({ audioBuffer: silentBuffer(60000), scheduledDurationMs: 60000 }), 0);
+    const v = visualizer as any;
+    v.viewStartTime = 25000;
+    v.viewDuration = 10000;
+    const canvas = v.canvas as HTMLCanvasElement;
+    Object.defineProperty(canvas, "clientWidth", { value: cssWidth, configurable: true });
+    canvas.getBoundingClientRect = () => ({ left: LEFT, top: 0, width: cssWidth, height: 300 }) as DOMRect;
+    // The time shown at a fraction of the way across the canvas.
+    const timeAt = (fraction: number) => v.viewStartTime + fraction * v.viewDuration;
+    return { v, canvas, timeAt };
+  }
+
+  function mouse(canvas: HTMLCanvasElement, type: string, fraction: number) {
+    const e = new MouseEvent(type, { bubbles: true });
+    Object.defineProperty(e, "offsetX", { value: fraction * cssWidth });
+    canvas.dispatchEvent(e);
+  }
+
+  function touch(canvas: HTMLCanvasElement, type: string, ...fractions: number[]) {
+    const e = new Event(type, { bubbles: true, cancelable: true });
+    const touches = fractions.map(f => ({ clientX: LEFT + f * cssWidth, clientY: 0 }));
+    Object.defineProperty(e, "touches", { value: touches });
+    canvas.dispatchEvent(e);
+  }
+
+  test("a mouse drag keeps the same time under the pointer", () => {
+    const { canvas, timeAt } = setup();
+    const grabbed = timeAt(0.5);
+    mouse(canvas, "mousedown", 0.5);
+    mouse(canvas, "mousemove", 0.6);
+    expect(timeAt(0.6)).toBeCloseTo(grabbed, 5);
+  });
+
+  test("a touch drag keeps the same time under the finger", () => {
+    const { canvas, timeAt } = setup();
+    const grabbed = timeAt(0.5);
+    touch(canvas, "touchstart", 0.5);
+    touch(canvas, "touchmove", 0.6);
+    expect(timeAt(0.6)).toBeCloseTo(grabbed, 5);
+  });
+
+  test("a wheel zoom keeps the time under the pointer still", () => {
+    const { v, canvas, timeAt } = setup();
+    const before = timeAt(0.75);
+    const e = new WheelEvent("wheel", { deltaY: -30, ctrlKey: true, cancelable: true });
+    Object.defineProperty(e, "offsetX", { value: 0.75 * cssWidth });
+    canvas.dispatchEvent(e);
+    expect(v.viewDuration).toBeLessThan(10000);
+    expect(timeAt(0.75)).toBeCloseTo(before, 5);
+  });
+
+  test("a pinch zoom keeps the time between the fingers still", () => {
+    const { v, canvas, timeAt } = setup();
+    const before = timeAt(0.75);
+    touch(canvas, "touchstart", 0.7, 0.8);
+    touch(canvas, "touchmove", 0.69, 0.81);
+    expect(v.viewDuration).toBeLessThan(10000);
+    expect(timeAt(0.75)).toBeCloseTo(before, 5);
+  });
+});
+
 describe("refreshClicks", () => {
   test("redraws the clicks without moving the view", () => {
     const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
