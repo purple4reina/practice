@@ -14,17 +14,17 @@ Chosen over Cordova (deprecated) and pure PWA submission (insufficient API acces
 
 ---
 
-## Known iOS-Specific Code Issues to Fix
+## iOS-Specific Code Issues
 
-These must be fixed before or during Capacitor integration:
+All five have a fix in the code. The third still needs a check on a real iPhone.
 
-| # | File | Issue | Fix |
+| # | Where | Issue | Status |
 |---|---|---|---|
-| 1 | `src/main.ts:42` | `new AudioContext()` created at class construction — iOS suspends it until user gesture | Add one-time `touchstart`/`click` listener that calls `audioContext.resume()` |
-| 2 | `src/main.ts:36-39` | Monitoring/Google Sign-In only enabled for `purple4reina.github.io` hostname — Capacitor runs from `capacitor://localhost` | Extend check with a `VITE_ENABLE_MONITORING` env var flag for iOS builds |
-| 3 | `src/recorder.ts:81-82` | AudioWorklet loaded via Blob URL — WKWebView may block blob: URLs due to CSP | Already has ScriptProcessorNode fallback at line 40-42; verify fallback works and log it |
-| 4 | `src/video-recorder.ts:3-4` | Hardcoded `video/webm;codecs=vp9` MIME type — iOS does not support WebM | Replace with runtime `MediaRecorder.isTypeSupported()` detection; prefer `video/mp4` on iOS |
-| 5 | `vite.config.js:2` | `base: '/practice/'` is wrong for Capacitor (needs `base: '/'`) | Add dual-mode build: `npm run build:ios` uses `--mode ios` with `base: '/'` |
+| 1 | `WebAudioRecorderController` in `src/main.ts` | iOS suspends the `AudioContext` until a user gesture | Fixed: the first `touchstart` or `click` resumes it |
+| 2 | `monitoringEnabled` in `src/main.ts` | Monitoring and Google Sign-In depended on the `purple4reina.github.io` hostname | Fixed: `VITE_ENABLE_MONITORING` can turn monitoring on. The iOS build leaves it off and removes Google Sign-In |
+| 3 | `initialize()` in `src/recorder.ts` | WKWebView may block the AudioWorklet's blob URL | The `ScriptProcessorNode` fallback is in place and logs a warning. Not confirmed on a device |
+| 4 | `getSupportedVideoFormat()` in `src/video-recorder.ts` | iOS does not support WebM, which was hardcoded | Fixed: picks a supported format, MP4 first |
+| 5 | `vite.config.js` | `base: '/practice/'` is wrong for Capacitor | Fixed: `npm run build:ios` uses `base: '/'` |
 
 ---
 
@@ -50,14 +50,8 @@ A free Apple ID is sufficient for everything through Phase 4 (testing). Xcode's 
 ---
 
 ## Phase 2: Code Fixes for iOS Compatibility
-**Estimated effort: 1-2 days**
 
-Fix the 5 issues listed above in order:
-1. Extend `vite.config.js` to support `mode === 'ios'` with `base: '/'`; add `"build:ios"` script to `package.json`
-2. Expand the monitoring/login hostname check in `main.ts` to use `VITE_ENABLE_MONITORING` env var
-3. Fix `video-recorder.ts` MIME type detection with `MediaRecorder.isTypeSupported()` fallback chain: `video/mp4` → `video/webm;codecs=vp9` → `video/webm`
-4. Add AudioContext user-gesture unlock in `main.ts` (one-time `touchstart`/`click` listener calling `audioContext.resume()`)
-5. Verify the ScriptProcessorNode fallback path in `recorder.ts` still works (it should — only the Blob URL loading may fail on WKWebView)
+Done, except for the device check of issue 3 above. That check is part of Phase 4.
 
 ---
 
@@ -223,8 +217,8 @@ Capture in Xcode Simulator (File → Take Screenshot). Annotate with feature cal
 ```
 [FREE] 1. Install Xcode + CocoaPods (free, no Apple Developer account needed yet)
 
-[CODE] 2. Fix all 5 iOS compatibility issues in source code
-[CODE] 3. Verify dual-mode Vite build works: npm run build && npm run build:ios
+[DONE] 2. Fix all 5 iOS compatibility issues in source code
+[DONE] 3. Verify dual-mode Vite build works: npm run build && npm run build:ios
 
 [CAP] 4. Install Capacitor, init, add ios
 [CAP] 5. Configure capacitor.config.ts, Info.plist permissions
