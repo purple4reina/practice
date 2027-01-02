@@ -84,3 +84,17 @@ test("in Scientific mode Space commits a typed value before it records", () => {
   expect(callbacks.record).toHaveBeenCalledTimes(1);
   expect(focusedAtRecord).not.toBe(input);
 });
+
+test.each(["Basic", "Scientific"])("in %s mode a held-down Space does nothing more, and does not scroll the page", (mode) => {
+  document.body.classList.toggle("basic-mode", mode === "Basic");
+  callbacks.record.mockImplementation(() => controls.markRecording());
+  callbacks.stopRecording.mockImplementation(() => controls.markStopped());
+  key(" ");
+  const repeats = [1, 2].map(() => new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true, repeat: true }));
+  repeats.forEach(e => document.dispatchEvent(e));
+  expect(callbacks.record).toHaveBeenCalledTimes(mode === "Basic" ? 0 : 1);
+  expect(callbacks.toggleBasic).toHaveBeenCalledTimes(mode === "Basic" ? 1 : 0);
+  expect(callbacks.stopRecording).not.toHaveBeenCalled();
+  expect(callbacks.play).not.toHaveBeenCalled();
+  expect(repeats.every(e => e.defaultPrevented)).toBe(true);
+});
