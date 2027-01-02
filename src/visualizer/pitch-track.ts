@@ -1,4 +1,5 @@
 import * as pitchfinder from "pitchfinder";
+import { freqToMidi, midiToFreq, rms, sharpNoteName } from "../pitch";
 
 export interface IntonationPoint {
   frequency: number;  // frequency of the actual pitch
@@ -68,12 +69,6 @@ export type PitchDetector = (buffer: Float32Array) => number | null;
 // read as ~19kHz. Raised to this level, the 1 is negligible.
 const YIN_RMS = 1000;
 
-function rms(samples: Float32Array): number {
-  let sum = 0;
-  for (const s of samples) sum += s * s;
-  return Math.sqrt(sum / samples.length);
-}
-
 // Reads any level alike, down to PITCH_MIN_RMS; quieter than that is no pitch.
 function levelled(detect: PitchDetector): PitchDetector {
   return buffer => {
@@ -113,19 +108,9 @@ export function frequencyToIntonationPoint(
     return null;
   }
 
-  // reference pitches
-  const A4 = 440;
-  const C0 = A4 * Math.pow(2, -4.75);
-
-  // determine name
-  const noteNames = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-  const stepsFromC0 = Math.round(12 * Math.log2(frequency / C0));
-  const noteIndex = stepsFromC0 % 12;
-  const octave = Math.floor(stepsFromC0 / 12);
-  const name = noteNames[noteIndex < 0 ? noteIndex + 12 : noteIndex];
-
-  // determine note
-  const note = C0 * Math.pow(2, stepsFromC0 / 12);
+  // nearest equal-temperament pitch
+  const midi = Math.round(freqToMidi(frequency));
+  const note = midiToFreq(midi);
 
   // determine cents
   const cents = 1200 * Math.log2(frequency / note);
@@ -133,7 +118,7 @@ export function frequencyToIntonationPoint(
   return {
     frequency: frequency,
     note: note,
-    name: `${name}${octave}`,
+    name: sharpNoteName(midi),
     cents: cents,
   };
 }
@@ -257,16 +242,6 @@ function resolveDetectors(opts: DetectPitchTrackOptions): {
   };
 }
 
-// RMS over the portion of a big-window slice that YIN actually reads.
-function frameRms(slice: Float32Array): number {
-  const len = Math.min(slice.length, BIG_ANALYZED_FRAME);
-  let sum = 0;
-  for (let i = 0; i < len; i++) {
-    sum += slice[i] * slice[i];
-  }
-  return len > 0 ? Math.sqrt(sum / len) : 0;
-}
-
 // A primary-pass reading is a "gap" that the adaptive pass should try to fill
 // when it is null, or when it falls outside the plausible instrument band.
 function isGap(f: number | null): boolean {
@@ -276,7 +251,9 @@ function isGap(f: number | null): boolean {
 // The big window's pitch at `start`, or null unless it's a genuinely low note.
 function detectLowAt(channelData: Float32Array, start: number, detectLow: PitchDetector): number | null {
   const slice = channelData.subarray(start, start + BIG_WINDOW_SIZE);
-  if (slice.length < BIG_MIN_INPUT || frameRms(slice) < PITCH_MIN_RMS) return null;
+  if (slice.length < BIG_MIN_INPUT) return null;
+  // only the part of the slice that YIN reads
+  if (rms(slice.subarray(0, BIG_ANALYZED_FRAME)) < PITCH_MIN_RMS) return null;
   const f = detectLow(slice);
   return f !== null && f >= LOW_ACCEPT_MIN_HZ && f <= LOW_ACCEPT_MAX_HZ ? f : null;
 }

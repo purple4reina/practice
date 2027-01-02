@@ -1,4 +1,5 @@
 import { createPitchDetectors, MAX_FREQUENCY, MIN_FREQUENCY } from "../visualizer/pitch-track";
+import { rms } from "../pitch";
 import { sleep } from "../utils";
 import { renderStaff } from "./staff";
 import { playTone, randomTimbre } from "./tone";
@@ -71,12 +72,6 @@ async function ensureAudio() {
   analyser.fftSize = 2048;
   source.connect(analyser);
   detectPitch = createPitchDetectors(audioContext.sampleRate).detectPitch;
-}
-
-function rms(buf: Float32Array): number {
-  let s = 0;
-  for (const v of buf) s += v * v;
-  return Math.sqrt(s / buf.length);
 }
 
 function applied() {

@@ -1,3 +1,5 @@
+import { rms } from "../pitch";
+
 export interface LoudnessData {
   timestamp: number;
   loudness: number; // RMS value 0-1
@@ -19,14 +21,7 @@ export class LoudnessAnalyzer {
     const hopSize = windowSize / 2; // 50% overlap
     const loudnessData: LoudnessData[] = [];
 
-    const rmsAt = (start: number): number => {
-      let sum = 0;
-      for (let j = 0; j < windowSize; j++) {
-        const sample = channelData[start + j];
-        sum += sample * sample;
-      }
-      return Math.sqrt(sum / windowSize);
-    };
+    const rmsAt = (start: number) => rms(channelData.subarray(start, start + windowSize));
 
     let lastWindowStart = -1;
     for (let i = 0; i < channelData.length - windowSize; i += hopSize) {

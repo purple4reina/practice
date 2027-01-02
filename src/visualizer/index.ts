@@ -3,6 +3,7 @@ import { Clip } from "../clips";
 import {
   plusMinusControls,
 } from "../controls";
+import { sharpNoteName } from "../pitch";
 import QueryParams from "../query-params";
 import {
   LoudnessAnalyzer,
@@ -14,7 +15,6 @@ import {
 } from './tuner';
 import { noteDisplayName } from './pitch-track';
 import {
-  CHROMATIC_NOTE_NAMES,
   onsetMarkerColor,
   pitchColor,
 } from './pitch-colors';
@@ -1028,7 +1028,7 @@ export default class Visualizer {
     const { loBin, hiBin } = this.spectrogram;
     const bin = hiBin - (y / this.options.height) * (hiBin - loBin);
     const midi = Math.round(binMidi(bin));
-    return noteDisplayName(`${CHROMATIC_NOTE_NAMES[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`);
+    return noteDisplayName(sharpNoteName(midi));
   }
 
   private drawPitchBackground(data: LoudnessData[]): void {

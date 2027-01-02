@@ -1,4 +1,5 @@
 // Pure music maths for the intonation trainer. No DOM, no audio.
+import { midiToFreq } from "../pitch";
 
 // Bb clarinet: written pitch is a major 2nd above the sounding pitch.
 export const TRANSPOSE_SEMITONES = 2;
@@ -29,10 +30,6 @@ export const INTERVAL_TYPES: IntervalType[] = [
 const JUST_RATIO: Record<number, number> = {
   0: 1, 3: 6 / 5, 4: 5 / 4, 5: 4 / 3, 7: 3 / 2, 8: 8 / 5, 9: 5 / 3,
 };
-
-export function midiToFreq(midi: number): number {
-  return 440 * Math.pow(2, (midi - 69) / 12);
-}
 
 export function centsBetween(freq: number, ref: number): number {
   return 1200 * Math.log2(freq / ref);

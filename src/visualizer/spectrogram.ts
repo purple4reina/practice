@@ -1,3 +1,5 @@
+import { freqToMidi } from "../pitch";
+
 // Constant-Q spectrogram (CQT): log-spaced frequency bins, so pitch maps linearly
 // to height and a gliss draws as one sloped line. Computed one octave at a time,
 // top octave first, halving the sample rate between octaves (librosa-style). That
@@ -29,7 +31,7 @@ export function binFrequency(bin: number): number {
 
 // MIDI note number (fractional) for a bin.
 export function binMidi(bin: number): number {
-  return 12 * Math.log2(binFrequency(bin) / 440) + 69;
+  return freqToMidi(binFrequency(bin));
 }
 
 const fftTables = new Map<number, { rev: Uint32Array; cos: Float64Array; sin: Float64Array }>();

@@ -42,36 +42,19 @@ export class ClickState {
     return level;
   }
 
+  // The notes that start during the next beat, at a steady tempo.
   getMidiNotesForBeat(beatMs: number): MidiNote[] {
-    const result: MidiNote[] = [];
-    for (const sequencer of this.midiSequencers) {
-      for (const note of sequencer.getNotesForBeat(beatMs)) {
-        result.push(note);
-      }
-    }
-    return result;
+    return this.getMidiNotesForPortion(1, 0, beat => beat * beatMs);
   }
 
-  getMidiNotesForPortion(beatsToAdvance: number, durationMs: number): MidiNote[] {
-    const result: MidiNote[] = [];
-    for (const sequencer of this.midiSequencers) {
-      for (const note of sequencer.getNotesForPortion(beatsToAdvance, durationMs)) {
-        result.push(note);
-      }
-    }
-    return result;
-  }
-
-  getMidiNotesForPortionWithAccelFn(
+  getMidiNotesForPortion(
     beatsToAdvance: number,
-    accumBeatStart: number,
-    timeFnAtBeat: (beat: number) => number,
+    startBeat: number,
+    timeAtBeat: (beat: number) => number,
   ): MidiNote[] {
     const result: MidiNote[] = [];
     for (const sequencer of this.midiSequencers) {
-      for (const note of sequencer.getNotesForPortionWithAccelFn(beatsToAdvance, accumBeatStart, timeFnAtBeat)) {
-        result.push(note);
-      }
+      result.push(...sequencer.getNotesForPortion(beatsToAdvance, startBeat, timeAtBeat));
     }
     return result;
   }

@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
   INTERVAL_TYPES, WRITTEN_MIN, WRITTEN_MAX, centsBetween, foldedCents, justRatio,
-  midiToFreq, pickExercise, tuningExercise, randomWrittenNote, scoreFrames, staffNote,
+  pickExercise, tuningExercise, randomWrittenNote, scoreFrames, staffNote,
 } from "./theory";
+import { midiToFreq } from "../pitch";
 
 describe("just intonation", () => {
   it("makes a just fifth ~2 cents sharp of equal temperament", () => {

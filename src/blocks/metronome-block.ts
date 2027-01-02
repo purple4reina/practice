@@ -78,7 +78,7 @@ export default class MetronomeBlock extends Block {
       for (let i = 0; i < state.accel.clicks.length; i++) {
         const click = state.accel.clicks[i];
         if (state.midiSequencers.length > 0) {
-          click.midiNotes = state.getMidiNotesForPortionWithAccelFn(subBeatFraction, accumBeat, timeFnAtBeat);
+          click.midiNotes = state.getMidiNotesForPortion(subBeatFraction, accumBeat, timeFnAtBeat);
         }
         accumBeat += subBeatFraction;
         yield click;

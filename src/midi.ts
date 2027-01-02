@@ -1,3 +1,5 @@
+import { midiToFreq } from "./pitch";
+
 export interface MidiNote {
   frequency: number;
   offsetMs: number;
@@ -104,7 +106,7 @@ export function parseLilypond(text: string, timeSigBottom: number): ParsedNote[]
     }
 
     const midiNote = BASE_NOTES[letter] + accidental + octaveOffset;
-    const frequency = 440 * Math.pow(2, (midiNote - 69) / 12);
+    const frequency = midiToFreq(midiNote);
 
     notes.push({ frequency, durationBeats });
   }
@@ -121,20 +123,18 @@ export class MidiSequencer {
     this.notes = notes;
   }
 
-  // Returns MidiNote events that start during the next one beat-unit.
-  // beatDurationMs is the actual wall-clock duration of this beat (ms).
-  // Advances internal position by exactly one beat-unit.
-  getNotesForBeat(beatDurationMs: number): MidiNote[] {
-    return this.getNotesForPortion(1.0, beatDurationMs);
-  }
-
-  // Returns MidiNote events that start during the next `beatsToAdvance` beat-units.
-  // durationMs is the actual wall-clock duration of that portion (ms).
+  // Returns MidiNote events that start during the next `beatsToAdvance` beat-units,
+  // with offsets from the start of that portion.
+  // startBeat: the portion's position on timeAtBeat's scale.
+  // timeAtBeat: maps a beat position to wall-clock ms.
   // Advances internal position by exactly beatsToAdvance beat-units.
-  // durationMs for a note spanning beyond this portion is approximated as
-  // (note.durationBeats / beatsToAdvance) * durationMs.
-  getNotesForPortion(beatsToAdvance: number, durationMs: number): MidiNote[] {
+  getNotesForPortion(
+    beatsToAdvance: number,
+    startBeat: number,
+    timeAtBeat: (beat: number) => number,
+  ): MidiNote[] {
     const result: MidiNote[] = [];
+    const portionStartMs = timeAtBeat(startBeat);
     let pos = 0;  // position within this portion, in beat-units [0, beatsToAdvance)
 
     while (pos < beatsToAdvance && this.noteIndex < this.notes.length) {
@@ -144,52 +144,13 @@ export class MidiSequencer {
 
       // Emit the note only when it starts (beatsIntoCurrentNote === 0)
       if (this.beatsIntoCurrentNote === 0 && currentNote.frequency !== null) {
-        result.push({
-          frequency: currentNote.frequency,
-          offsetMs: (pos / beatsToAdvance) * durationMs,
-          durationMs: (currentNote.durationBeats / beatsToAdvance) * durationMs,
-        });
-      }
-
-      if (beatsRemainingInNote <= beatsRemainingInPortion) {
-        pos += beatsRemainingInNote;
-        this.beatsIntoCurrentNote = 0;
-        this.noteIndex++;
-      } else {
-        this.beatsIntoCurrentNote += beatsRemainingInPortion;
-        pos = beatsToAdvance;
-      }
-    }
-
-    return result;
-  }
-
-  // Like getNotesForPortion but uses an accel function to compute exact note
-  // timings rather than assuming equal spacing within the portion.
-  // accumBeatStart: accumulated beat position at the start of this portion.
-  // timeFnAtBeat: maps accumulated beats → wall-clock ms from sequence start.
-  getNotesForPortionWithAccelFn(
-    beatsToAdvance: number,
-    accumBeatStart: number,
-    timeFnAtBeat: (beat: number) => number,
-  ): MidiNote[] {
-    const result: MidiNote[] = [];
-    const clickStartMs = timeFnAtBeat(accumBeatStart);
-    let pos = 0;
-
-    while (pos < beatsToAdvance && this.noteIndex < this.notes.length) {
-      const currentNote = this.notes[this.noteIndex];
-      const beatsRemainingInNote = currentNote.durationBeats - this.beatsIntoCurrentNote;
-      const beatsRemainingInPortion = beatsToAdvance - pos;
-
-      if (this.beatsIntoCurrentNote === 0 && currentNote.frequency !== null) {
-        const noteStartBeat = accumBeatStart + pos;
+        const noteStartBeat = startBeat + pos;
         const noteEndBeat = noteStartBeat + currentNote.durationBeats;
-        const noteStartMs = timeFnAtBeat(noteStartBeat);
-        const noteEndMs = timeFnAtBeat(noteEndBeat);
+        const noteStartMs = timeAtBeat(noteStartBeat);
+        const noteEndMs = timeAtBeat(noteEndBeat);
         result.push({
           frequency: currentNote.frequency,
-          offsetMs: noteStartMs - clickStartMs,
+          offsetMs: noteStartMs - portionStartMs,
           durationMs: noteEndMs - noteStartMs,
         });
       }
