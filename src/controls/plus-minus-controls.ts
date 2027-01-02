@@ -2,7 +2,8 @@ import Cookies from "../cookies";
 
 // `min` and `max` may be functions, for limits that move. Dispatch "change" on the
 // control's input to apply a new limit to the current value.
-type PlusMinusOpts = { initial: number, min: number | (() => number), max: number | (() => number) };
+// `saved` is a value from the URL or a cookie. If it isn't a number, `initial` is used.
+type PlusMinusOpts = { saved?: string | number, initial: number, min: number | (() => number), max: number | (() => number) };
 
 class PlusMinusControls {
   private _value: number = 0;
@@ -15,7 +16,8 @@ class PlusMinusControls {
   private maxValue: () => number;
 
   constructor(name: string, opts: PlusMinusOpts) {
-    this._value = Math.trunc(opts.initial);  // whole numbers only, as in parseValue()
+    const saved = parseInt(String(opts.saved), 10);  // whole numbers only, as in parseValue()
+    this._value = isNaN(saved) ? opts.initial : saved;
     const min = opts.min;
     this.minValue = typeof min === "function" ? min : () => min;
     const max = opts.max;
@@ -95,8 +97,7 @@ export function cookiePlusMinusControls(
   cookieName: string,
   opts: PlusMinusOpts,
 ): () => number {
-  const saved = parseInt(Cookies.get(cookieName), 10);
-  const value = plusMinusControls(name, { ...opts, initial: isNaN(saved) ? opts.initial : saved });
+  const value = plusMinusControls(name, { ...opts, saved: Cookies.get(cookieName) });
   document.getElementById(`${name}-val`)!.addEventListener("input", () => {
     Cookies.set(cookieName, value().toString());
   });

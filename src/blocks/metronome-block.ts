@@ -25,7 +25,7 @@ export default class MetronomeBlock extends Block {
           </div>
         </div>`,
     });
-    this.bpm = plusMinusControls(`${this.id}-bpm`, { initial: opts.bpm || 60, min: 5, max: 512 });
+    this.bpm = plusMinusControls(`${this.id}-bpm`, { saved: opts.bpm, initial: 60, min: 5, max: 512 });
 
     this.bpmLabel = document.getElementById(`${this.id}-bpm-label`) as HTMLElement;
     this.recSpeed = document.getElementById("rec-speed") as HTMLInputElement;

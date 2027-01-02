@@ -72,6 +72,22 @@ describe("loading a URL", () => {
     expect(malformed).toBe(withDefaults);
     for (const t of [...ONCE, "metronome", "beats"]) expect(countBlocks(t), t).toBe(1);
   });
+
+  test.each([
+    { type: "metronome", value: "bpm:abc", want: "bpm:60" },
+    { type: "metronome", value: "bpm:", want: "bpm:60" },
+    { type: "metronome", value: "bpm:0", want: "bpm:5" },
+    { type: "beats", value: "count:abc", want: "count:0" },
+    { type: "measures", value: "count:abc", want: "count:0" },
+    { type: "pause", value: "pause:abc", want: "pause:0" },
+    { type: "duration", value: "seconds:abc", want: "seconds:0" },
+    { type: "subdivision", value: "recordSubdivisions:abc playbackSubdivisions:abc", want: "recordSubdivisions:1 playbackSubdivisions:1" },
+    { type: "pattern", value: "beats:abc start:abc pattern:1,2,2,2", want: "beats:4 start:1 pattern:1,2,2,2" },
+  ])("with $type $value loads it as $want", async ({ type, value, want }) => {
+    load([START, RECORD, [type, value], STOP, DONE]);
+    await urlRewritten();
+    expect(decodeURIComponent(QueryParams.get(type)!)).toBe(want);
+  });
 });
 
 describe("with no URL", () => {

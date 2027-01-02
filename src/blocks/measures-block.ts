@@ -22,7 +22,7 @@ export default class MeasuresBlock extends Block {
           </div>
         </div>`,
     });
-    this.count = plusMinusControls(`${this.id}-measures`, { initial: opts.count || 0, min: 0, max: 256 });
+    this.count = plusMinusControls(`${this.id}-measures`, { saved: opts.count, initial: 0, min: 0, max: 256 });
   }
 
   *clickIntervalGen(phase: "record" | "play", state: ClickState) {

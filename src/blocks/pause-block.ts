@@ -22,7 +22,7 @@ export default class PauseBlock extends Block {
           </div>
         </div>`,
     });
-    this.pause = plusMinusControls(`${this.id}-pause`, { initial: opts.pause || 0, min: 0, max: 60 * 1000 });  // max 1m
+    this.pause = plusMinusControls(`${this.id}-pause`, { saved: opts.pause, initial: 0, min: 0, max: 60 * 1000 });  // max 1m
   }
 
   *clickIntervalGen(phase: "record" | "play", state: ClickState) {

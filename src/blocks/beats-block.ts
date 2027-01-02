@@ -22,7 +22,7 @@ export default class BeatsBlock extends Block {
           </div>
         </div>`,
     });
-    this.count = plusMinusControls(`${this.id}-beats`, { initial: opts.count || 0, min: 0, max: 256 });
+    this.count = plusMinusControls(`${this.id}-beats`, { saved: opts.count, initial: 0, min: 0, max: 256 });
   }
 
   *clickIntervalGen(phase: "record" | "play", state: ClickState) {

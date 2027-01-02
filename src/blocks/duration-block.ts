@@ -22,7 +22,7 @@ export default class DurationBlock extends Block {
           </div>
         </div>`,
     });
-    this.seconds = plusMinusControls(`${this.id}-duration`, { initial: opts.seconds || 0, min: 0, max: 60 * 10 });  // max 10m
+    this.seconds = plusMinusControls(`${this.id}-duration`, { saved: opts.seconds, initial: 0, min: 0, max: 60 * 10 });  // max 10m
   }
 
   *clickIntervalGen(phase: "record" | "play", state: ClickState) {

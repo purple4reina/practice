@@ -29,10 +29,10 @@ export default class PatternBlock extends Block {
           </div>
         </div>`,
     });
-    this.beats = plusMinusControls(`${this.id}-beats`, { initial: opts.beats || 4, min: 1, max: 16 });
+    this.beats = plusMinusControls(`${this.id}-beats`, { saved: opts.beats, initial: 4, min: 1, max: 16 });
     // Older URLs can hold a start past the last beat, which plays wrapped around.
     const initStart = ((opts.start || 1) - 1) % this.beats() + 1;
-    this.start = plusMinusControls(`${this.id}-start`, { initial: initStart, min: 1, max: this.beats });
+    this.start = plusMinusControls(`${this.id}-start`, { saved: initStart, initial: 1, min: 1, max: this.beats });
 
     const initPattern = (opts.pattern || '1,2,2,2').split(',').map((v: string) => parseInt(v));
     this.pattern = new PatternControls(`${this.id}-pattern`, {

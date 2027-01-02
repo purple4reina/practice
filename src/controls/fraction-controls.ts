@@ -21,8 +21,8 @@ class FractionControls {
     this.denomName = `${name}-denom`;
 
     if (QueryParams.has(this.numerName) && QueryParams.has(this.denomName)) {
-      this.numerator = parseInt(QueryParams.get(this.numerName)!);
-      this.denominator = parseInt(QueryParams.get(this.denomName)!);
+      this.numerator = this.parseText(QueryParams.get(this.numerName)!) || this.numerator;
+      this.denominator = this.parseText(QueryParams.get(this.denomName)!) || this.denominator;
     }
 
     this.numerValueInput = document.getElementById(this.numerName) as HTMLInputElement;
@@ -85,7 +85,12 @@ class FractionControls {
     if (!(target instanceof HTMLInputElement)) {
       return 0;
     }
-    const value = parseInt(target.value.trim(), 10);
+    return this.parseText(target.value);
+  }
+
+  // 0 for anything but a positive whole number.
+  private parseText(text: string): number {
+    const value = parseInt(text.trim(), 10);
     if (isNaN(value) || value <= 0) {
       return 0;
     }

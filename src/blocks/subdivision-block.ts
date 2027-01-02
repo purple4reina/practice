@@ -33,8 +33,8 @@ export default class SubdivisionBlock extends Block {
           </div>
         </div>`,
     });
-    this.recordSubdivisions = plusMinusControls(`${this.id}-rec-subdivisions`, { initial: opts.recordSubdivisions || 1, min: 1, max: 64 });
-    this.playbackSubdivisions = plusMinusControls(`${this.id}-play-subdivisions`, { initial: opts.playbackSubdivisions || 1, min: 1, max: 64 });
+    this.recordSubdivisions = plusMinusControls(`${this.id}-rec-subdivisions`, { saved: opts.recordSubdivisions, initial: 1, min: 1, max: 64 });
+    this.playbackSubdivisions = plusMinusControls(`${this.id}-play-subdivisions`, { saved: opts.playbackSubdivisions, initial: 1, min: 1, max: 64 });
   }
 
   // Basic mode has no playback, so only the recording value is shown.
