@@ -63,3 +63,30 @@ test("a click that is already late still flashes for 50ms", () => {
   vi.advanceTimersByTime(10);
   expect(flashBox.hidden).toBe(true);
 });
+
+// A metronome whose first click is due just after the first scheduler tick.
+function startBeforeClick() {
+  const ctx = { currentTime: 10 };
+  const scheduleClick = vi.spyOn(Synth.prototype, "scheduleClick").mockImplementation(() => {});
+  const metronome = new EndlessMetronome(ctx as unknown as AudioContext, () => false, () => 0);
+  const clicks = Array.from({ length: 4 }, () => ({ delay: 1000, level: 1, started: true, recording: true }));
+  metronome.start(10.03, clicks);
+  return { ctx, scheduleClick, metronome, clicks };
+}
+
+test.each(["stop", "finish"] as const)("no click is scheduled after %s()", (end) => {
+  const { ctx, scheduleClick, metronome } = startBeforeClick();
+  metronome[end]();
+  ctx.currentTime = 10.025;
+  vi.advanceTimersByTime(25);
+  expect(scheduleClick).not.toHaveBeenCalled();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+test("restarting right after a stop leaves only one scheduler running", () => {
+  const { metronome, clicks } = startBeforeClick();
+  metronome.stop();
+  metronome.start(10.03, clicks);
+  expect(vi.getTimerCount()).toBe(1);
+  metronome.stop();
+});

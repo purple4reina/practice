@@ -27,6 +27,7 @@ abstract class Metronome {
   private flashBox = document.getElementById("click-flash-box") as HTMLElement;
 
   private isPlaying: boolean = false;
+  private schedulerTimer: ReturnType<typeof setTimeout> | undefined;
   private nextClickTime: number = 0;
   private clickIter: Iterator<Click> | null = null;
   private playbackRate: number = 1;
@@ -106,7 +107,7 @@ abstract class Metronome {
     }
 
     if (this.isPlaying) {
-      setTimeout(this.scheduler, this.scheduleInterval);
+      this.schedulerTimer = setTimeout(this.scheduler, this.scheduleInterval);
     }
   };
 
@@ -130,11 +131,12 @@ abstract class Metronome {
   // flight (e.g. the one on the closing downbeat) sound out their own duration.
   finish(): void {
     this.isPlaying = false;
+    clearTimeout(this.schedulerTimer);
   }
 
   // Hard stop: silences everything immediately.
   stop(): void {
-    this.isPlaying = false;
+    this.finish();
     const now = this.audioContext.currentTime;
     for (const { masterGain, oscillators } of this.activeMidiNodes) {
       masterGain.gain.cancelScheduledValues(now);
