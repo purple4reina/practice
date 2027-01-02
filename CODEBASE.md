@@ -160,8 +160,8 @@ There is no central state store. The recorder, video recorder and play/record co
 | `StartRecordingBlock` | `record` | Begin recording at a specific point |
 | `StopRecordingBlock` | `stop` | End recording at a specific point |
 | `StopBlock` | `done` | Session end marker |
-| `MetronomeBlock` | `metronome` | Set BPM and time signature |
-| `PatternBlock` | `pattern` | Define beat patterns |
+| `MetronomeBlock` | `metronome` | Set the tempo (BPM) |
+| `PatternBlock` | `pattern` | Set the beats per measure and each beat's click |
 | `SubdivisionBlock` | `subdivision` | Set rhythmic subdivisions |
 | `SectionBlock` | `section` | Name a part of the sequence; no clicks |
 | `BeatsBlock` | `beats` | Count a specific number of beats |

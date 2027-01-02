@@ -307,6 +307,16 @@ describe("click overlay stays on the recorded audio", () => {
       expect(second).toBeCloseTo(firstClick + 1000, 6);
     });
 
+    test("a take recorded at half speed draws its click lines twice as far apart", () => {
+      const { clip } = buildScenario(HAND_CHECKED, 0.5, 165);
+      const visualizer = newVisualizer();
+      visualizer.drawVisualization(clip, 0);
+      const [first, second, third] = drawnClickTimes(visualizer);
+      expect(first).toBeCloseTo(165, 6);
+      expect(second).toBeCloseTo(165 + 2000, 6);
+      expect(third).toBeCloseTo(165 + 4000, 6);
+    });
+
     test.each([
       { prelayMs: 100, skipMs: 0, rate: 1, when: 2.165 },
       { prelayMs: 250, skipMs: 0, rate: 1, when: 2.315 },
