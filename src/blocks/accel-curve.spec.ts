@@ -32,6 +32,7 @@ describe("accelerando curve drawings", () => {
     ["quadratic", 0.25],
     ["cubic", 0.125],
     ["quadraticOut", 0.75],
+    ["cubicOut", 0.875],
     ["squareRoot", Math.SQRT1_2],
     ["circularIn", 1 - Math.sqrt(0.75)],
     ["circularOut", Math.sqrt(0.75)],

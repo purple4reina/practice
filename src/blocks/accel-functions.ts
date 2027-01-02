@@ -89,6 +89,9 @@ export const accelFunctions = {
   // Quadratic played backwards, so it ends gently instead of starting gently.
   quadraticOut: (opts: accelFunctionOpts): number => backwards(accelFunctions.quadratic, opts),
 
+  // Cubic played backwards, so it jumps ahead and then settles for longer.
+  cubicOut: (opts: accelFunctionOpts): number => backwards(accelFunctions.cubic, opts),
+
   // A sprinter off the blocks: the push fades as the tempo nears its top speed.
   sprintStart: (opts: accelFunctionOpts): number => {
     const { thisClick, totalClicks, initialTempo, finalTempo } = opts;
