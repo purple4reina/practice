@@ -68,6 +68,7 @@ export default class BlockManager {
     // query param listeners
     const callback = () => {
       this.updateQueryParams();
+      this.updateAccelDrawings();
       if (this.initialized) this.onBlocksChanged?.();
     };
     new MutationObserver(mutationList => {
@@ -294,6 +295,24 @@ export default class BlockManager {
         },
       ];
     };
+  }
+
+  // Tells each Accelerando block the tempos that the Metronome blocks around it set.
+  private updateAccelDrawings() {
+    let bpm = 0;
+    let open: AccelerandoBlock | null = null;
+    for (const block of this.blocks) {
+      if (block instanceof AccelerandoBlock) {
+        open?.setTempos(bpm, 0);  // only a Metronome block can close it
+        open = block;
+      } else if (block instanceof MetronomeBlock) {
+        const next = Number(block.getOpts().bpm);
+        open?.setTempos(bpm, next);
+        open = null;
+        bpm = next;
+      }
+    }
+    open?.setTempos(bpm, 0);
   }
 
   private updateQueryParams() {
