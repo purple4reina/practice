@@ -31,7 +31,7 @@ export default class MetronomeBlock extends Block {
     this.bpmLabel = document.getElementById(`${this.id}-bpm-label`) as HTMLElement;
     this.recSpeed = document.getElementById("rec-speed") as HTMLInputElement;
     if (opts.basic) return;  // Recording Speed is Scientific only
-    this.recSpeed.addEventListener("input", e => { this.updateBpmLabel() });
+    this.recSpeed.addEventListener("input", e => { this.updateBpmLabel() }, { signal: this.deleted.signal });
     document.getElementById(`${this.id}-bpm-val`)?.addEventListener("input", e => { this.updateBpmLabel() });
   }
 

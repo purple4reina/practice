@@ -39,6 +39,10 @@ export abstract class Block implements IBlock {
 
   abstract clickIntervalGen(phase: "record" | "play", state: ClickState): Generator<Click>;
 
+  // Aborted when the block is deleted. Pass its signal to any listener on an
+  // element outside the block, which would otherwise outlive it.
+  protected readonly deleted = new AbortController();
+
   protected constructor() {
     this.id = randomId(6);
     this.remove = this.moveUp = this.moveDown = function(block: IBlock): void {};
@@ -209,12 +213,12 @@ export abstract class Block implements IBlock {
         if (!modal.hidden && e.target !== gear && !modal.contains(e.target as Node)) {
           closeMenu();
         }
-      });
+      }, { signal: this.deleted.signal });
       document.addEventListener("keydown", (e) => {
         if (!modal.hidden && e.key === "Escape") {
           closeMenu();
         }
-      });
+      }, { signal: this.deleted.signal });
     }
 
     if (this.removable) {
@@ -230,6 +234,7 @@ export abstract class Block implements IBlock {
         if (this.removable) {
           this.remove(this);
           envelope.remove();
+          this.deleted.abort();
         }
       });
     }

@@ -213,3 +213,52 @@ describe("clicking again before a move finishes", () => {
   test.each(["chevron-up", "chevron-down"])("%s then delete removes only that block", (icon) =>
     check([[3, icon], [3, "trash"]], [0, 1, 2, 4, 5, 6]));
 });
+
+// Some listeners are on elements that outlive the block: the document and the
+// Recording Speed slider.
+describe("listeners outside the block", () => {
+  const add = (type: string) => {
+    load(TAKE).newBlock(type);
+    return [...document.querySelectorAll<HTMLElement>(`#blocks .block-${type}`)].pop()!;
+  };
+  const click = (el: HTMLElement, icon: string) => el.querySelector<HTMLElement>(`.bi-${icon}`)!.click();
+  const closers: [string, () => void][] = [
+    ["an outside click", () => document.body.click()],
+    ["Escape", () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))],
+  ];
+
+  describe.each(["midi", "section"])("%s gear menu", (type) => {
+    test.each(closers)("closes on %s", (_, close) => {
+      const el = add(type);
+      const menu = el.querySelector<HTMLElement>(".block-modal")!;
+      click(el, "gear");
+      expect(menu.hidden).toBe(false);
+      close();
+      expect(menu.hidden).toBe(true);
+    });
+
+    test.each(closers)("ignores %s once the block is deleted", (_, close) => {
+      const el = add(type);
+      const menu = el.querySelector<HTMLElement>(".block-modal")!;
+      click(el, "trash");
+      menu.hidden = false;  // a listener that still runs would hide it
+      close();
+      expect(menu.hidden).toBe(false);
+    });
+  });
+
+  test("Recording Speed updates a Metronome's label until the block is deleted", () => {
+    const el = add("metronome");
+    const label = el.querySelector<HTMLElement>("[id$='-bpm-label']")!;
+    const slider = document.getElementById("rec-speed") as HTMLInputElement;
+    const setSpeed = (percent: string) => {
+      slider.value = percent;
+      slider.dispatchEvent(new Event("input"));
+    };
+    setSpeed("50");
+    expect(label.innerText).toBe("BPM (30):");
+    click(el, "trash");
+    setSpeed("100");
+    expect(label.innerText).toBe("BPM (30):");
+  });
+});
