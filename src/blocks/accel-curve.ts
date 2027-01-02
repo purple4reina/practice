@@ -23,16 +23,17 @@ export function curvePoints(kind: keyof typeof accelFunctions, fromBpm: number, 
   return points;
 }
 
-// A drawing of the curve in px, over a dotted diagonal to compare it with. Its
-// colors come from .accel-curve in style.css.
-export function curveSvg(kind: keyof typeof accelFunctions, fromBpm: number, toBpm: number, width: number, height: number): string {
+// A square drawing of the curve, `size` px wide, over a dotted diagonal to compare it
+// with. It is square so that curves that mirror each other look like it. Its colors
+// come from .accel-curve in style.css.
+export function curveSvg(kind: keyof typeof accelFunctions, fromBpm: number, toBpm: number, size: number): string {
   const path = (points: [number, number][]): string => points.map(([x, y]) => {
-    const left = MARGIN + x * (width - 2 * MARGIN);
-    const top = height - MARGIN - y * (height - 2 * MARGIN);
+    const left = MARGIN + x * (size - 2 * MARGIN);
+    const top = size - MARGIN - y * (size - 2 * MARGIN);
     return `${left.toFixed(1)},${top.toFixed(1)}`;
   }).join(" ");
   const points = curvePoints(kind, fromBpm, toBpm);
   const diagonal = [points[0], points[points.length - 1]];
-  return `<svg class="accel-curve" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true">`
+  return `<svg class="accel-curve" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">`
     + `<polyline class="diagonal" points="${path(diagonal)}"/><polyline points="${path(points)}"/></svg>`;
 }

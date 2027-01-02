@@ -163,7 +163,7 @@ describe("an accelerando or ritardando as the last recorded content", () => {
   // (metronome-block.ts). A ritardando is the worst case for the old bug:
   // its *final* beat is its *longest*, so onset-only measurement chopped off
   // the most exactly where the user is most likely to be holding a note.
-  for (const kind of ["linear", "exponential", "runnerStop", "quadratic", "cubic", "quadraticOut", "cubicOut", "sprintStart", "squareRoot", "cosine", "circular", "circularIn", "circularOut", "toss"]) {
+  for (const kind of ["linear", "exponential", "runnerStop", "quadratic", "cubic", "quadraticOut", "cubicOut", "sprintStart", "squareRoot", "cosine", "circular", "circularIn", "circularOut", "arccosine", "circularInOut", "toss"]) {
     test(`ritardando (${kind}): the final, longest beat is fully covered before the postlay starts`, () => {
       const recordSpeed = 1;
       const { recordClicks, settings } = buildScenario(

@@ -11,6 +11,15 @@ const KINDS = Object.keys(accelFunctions) as Kind[];
 // The tempos to draw when the Metronome blocks don't set a change of tempo.
 const DEFAULT_TEMPOS: [number, number] = [60, 120];
 
+// Lets the long menu slide over its button to stay on the screen. Bootstrap's own
+// modifiers are replaced, so this also repeats its 2px offset.
+const MENU_POSITION = JSON.stringify({
+  modifiers: [
+    { name: "preventOverflow", options: { altAxis: true, padding: 8 } },
+    { name: "offset", options: { offset: [0, 2] } },
+  ],
+});
+
 export default class AccelerandoBlock extends Block {
   static readonly type = "accelerando";
 
@@ -28,7 +37,8 @@ export default class AccelerandoBlock extends Block {
       col_1: `
         <div class="accel-curves">
           <div class="dropdown accel-kind">
-            <button class="btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"></button>
+            <button class="btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"
+              data-bs-popper-config='${MENU_POSITION}'></button>
             <ul class="dropdown-menu">
               ${KINDS.map(kind => `<li><button class="dropdown-item" type="button" value="${kind}">${toTitleCase(kind)}<span></span></button></li>`).join("")}
             </ul>
@@ -69,13 +79,13 @@ export default class AccelerandoBlock extends Block {
 
   private drawMenu(): void {
     this.items.forEach(item => {
-      item.querySelector("span")!.innerHTML = curveSvg(item.value as Kind, ...this.tempos, 36, 28);
+      item.querySelector("span")!.innerHTML = curveSvg(item.value as Kind, ...this.tempos, 26);
     });
   }
 
   private showKind(): void {
     this.toggle.textContent = toTitleCase(this.kind);
-    this.drawing.innerHTML = curveSvg(this.kind, ...this.tempos, 150, 90);
+    this.drawing.innerHTML = curveSvg(this.kind, ...this.tempos, 100);
     this.items.forEach(item => item.classList.toggle("active", item.value === this.kind));
   }
 

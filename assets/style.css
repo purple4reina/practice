@@ -772,10 +772,18 @@ body.video-expanded:not(.basic-mode) {
     align-items: center;
     justify-content: space-between;
     gap: 16px;
+    padding-top: 2px;  /* tight, so the whole list fits on the screen */
+    padding-bottom: 2px;
   }
   .dropdown-menu {
-    max-height: 60vh;
+    max-height: calc(100vh - 16px);
     overflow-y: auto;
+  }
+}
+@media (hover: none) and (pointer: coarse) {
+  .accel-kind .dropdown-item {
+    padding-top: 6px;
+    padding-bottom: 6px;
   }
 }
 .accel-curve {

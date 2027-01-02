@@ -35,7 +35,7 @@ describe("Accelerando block", () => {
     quadraticOut.click();
     expect(toggle().textContent).toBe("Quadratic Out");
     expect(toggle().querySelector("svg")).toBeNull();
-    expect(drawing().innerHTML).toBe(curveSvg("quadraticOut", 60, 120, 150, 90).replace(/\/>/g, "></polyline>"));
+    expect(drawing().innerHTML).toBe(curveSvg("quadraticOut", 60, 120, 100).replace(/\/>/g, "></polyline>"));
     expect(items().filter(i => i.classList.contains("active"))).toEqual([quadraticOut]);
 
     await settle();
@@ -53,13 +53,13 @@ describe("Accelerando block", () => {
     const expectDrawn = (n: number, from: number, to: number) => {
       const el = document.querySelectorAll<HTMLElement>("#blocks .block-accelerando")[n];
       const html = (e: Element) => e.querySelector("svg")!.outerHTML;
-      const drawn = (kind: keyof typeof accelFunctions, width: number, height: number) => {
+      const drawn = (kind: keyof typeof accelFunctions, size: number) => {
         const div = document.createElement("div");
-        div.innerHTML = curveSvg(kind, from, to, width, height);
+        div.innerHTML = curveSvg(kind, from, to, size);
         return html(div);
       };
-      expect(html(el.querySelector(".accel-drawing")!)).toBe(drawn("toss", 150, 90));
-      expect(html(el.querySelector('.dropdown-item[value="circular"]')!)).toBe(drawn("circular", 36, 28));
+      expect(html(el.querySelector(".accel-drawing")!)).toBe(drawn("toss", 100));
+      expect(html(el.querySelector('.dropdown-item[value="circular"]')!)).toBe(drawn("circular", 26));
     };
     const TOSS = accelerandoParam("toss");
 
