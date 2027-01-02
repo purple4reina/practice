@@ -148,7 +148,7 @@ There is no central state store. The recorder, video recorder and play/record co
 - **Basic metronome:** `BasicMetronome` builds its own Metronome, Pattern and Subdivision blocks, outside `BlockManager`. They are saved under `basic-` query parameters, so the two modes keep separate settings. `basicClicks()` reads the blocks again at every beat, so edits are heard while it runs.
 - **Basic tuner:** `BasicTuner` reads the microphone through an `AnalyserNode` and passes the samples to `livePitchTracker()`. The result goes to `TunerDial` or `TunerStrobe`. It reuses the recorder's microphone stream if there is one, because opening a second stream can mute the first on iOS.
 - `keepOneOn()` keeps at least one of the two on.
-- Basic mode does not record, so the recorder's microphone setup waits until Scientific mode is first shown.
+- Basic mode does not record, so the recorder's microphone setup waits until Scientific mode is first shown. If the microphone can't be opened, pressing record tries again, and shows a message instead of recording if that fails too.
 
 ### Block System (Composite Pattern)
 

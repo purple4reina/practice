@@ -21,7 +21,13 @@ beforeEach(() => {
   installFakeCanvasContext();
   installFakeLocalStorage();
   vi.useFakeTimers();
-  getUserMedia = vi.fn(async () => { throw new Error("no devices in tests"); });
+  // A working microphone, but no camera.
+  getUserMedia = vi.fn(async ({ video }: any) => {
+    if (video) throw new Error("no camera in tests");
+    return { getTracks: () => [] };
+  });
+  vi.stubGlobal("AudioWorkletNode", class { port = { postMessage() {} }; });
+  URL.createObjectURL = () => "blob:test";
   vi.stubGlobal("navigator", { ...navigator, userAgent: "test", mediaDevices: { getUserMedia } });
   vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {} }));
   vi.stubGlobal("MediaRecorder", { isTypeSupported: () => true });
@@ -32,6 +38,8 @@ beforeEach(() => {
     state = "running";
     destination = {};
     resume = async () => {};
+    audioWorklet = { addModule: async () => {} };
+    createMediaStreamSource = () => ({});
     createGain = () => ({ gain: { value: 0 }, connect: () => {} });
   });
 });
@@ -184,6 +192,87 @@ test("a take that reaches the maximum length ends, keeps its audio and says why"
   click("record");
   await vi.advanceTimersByTimeAsync(200);
   expect(message.hidden).toBe(true);
+});
+
+describe("when the microphone can't be used", () => {
+  const message = () => document.getElementById("recording-message")!;
+  const iconShown = (id: string) => document.getElementById(id)!.style.display === "inline-block";
+  const refuse = () => getUserMedia.mockRejectedValue(new Error("denied"));
+
+  test("pressing record says so and doesn't start", async () => {
+    refuse();
+    await load("");
+    expect(message().hidden).toBe(true);
+    const idleTimers = vi.getTimerCount();
+    click("record");
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(message().hidden).toBe(false);
+    expect(message().textContent).toContain("microphone");
+    expect(iconShown("recording")).toBe(false);
+    expect(iconShown("record")).toBe(true);
+    expect(vi.getTimerCount()).toBe(idleTimers);
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  test("pressing record again once it is allowed records", async () => {
+    refuse();
+    await load("");
+    click("record");
+    await vi.advanceTimersByTimeAsync(200);
+    getUserMedia.mockResolvedValue({ getTracks: () => [] });
+    click("record");
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(message().hidden).toBe(true);
+    expect(iconShown("recording")).toBe(true);
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  describe("because the browser is still asking", () => {
+    let allow: () => void;
+    beforeEach(() => {
+      getUserMedia.mockReturnValue(new Promise(resolve => { allow = () => resolve({ getTracks: () => [] }); }));
+    });
+
+    test("recording starts when it is allowed", async () => {
+      await load("");
+      click("record");
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(iconShown("recording")).toBe(false);
+      allow();
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(iconShown("recording")).toBe(true);
+      expect(getUserMedia).toHaveBeenCalledTimes(1);
+      expect(start).toHaveBeenCalledTimes(1);
+    });
+
+    test("switching to Basic gives up the recording", async () => {
+      await load("");
+      click("record");
+      choose("basic");
+      allow();
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(iconShown("recording")).toBe(false);
+      expect(start).not.toHaveBeenCalled();
+    });
+
+    test("playing a captured clip gives up the recording", async () => {
+      let loadClip: any;
+      vi.doMock("./youtube-capture", () => ({
+        default: class { constructor(_: any, onCapture: any) { loadClip = onCapture; } },
+      }));
+      (navigator.mediaDevices as any).getDisplayMedia = () => {};
+      await load("auto-play=false");
+      await vi.dynamicImportSettled();
+      vi.doUnmock("./youtube-capture");
+      loadClip(realishAudioBuffer(1000));
+      click("record");
+      click("play");
+      allow();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(iconShown("playing")).toBe(true);
+      expect(iconShown("recording")).toBe(false);
+    });
+  });
 });
 
 test("Scientific's blocks are the same after a visit to Basic", async () => {

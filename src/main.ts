@@ -99,6 +99,7 @@ class WebAudioRecorderController {
   private addingBlock: CustomClicksBlock | null = null;
   private recording = false;
   private gettingReady = false;  // record() was called, but isn't shown as recording yet
+  private microphone: Promise<boolean> | null = null;  // null until it is asked for, and again if that fails
   private capturing = false;  // the microphone (and camera) setup has been started
   private recordingMessage = document.getElementById("recording-message") as HTMLElement;
   private addingClicksLabel = document.getElementById("adding-clicks-label") as HTMLElement;
@@ -196,10 +197,19 @@ class WebAudioRecorderController {
   private setupCapture(): void {
     if (this.capturing) return;
     this.capturing = true;
-    this.recorder.initialize().catch(error => {
-      console.error("Failed to initialize recorder:", error);
-    });
+    void this.openMicrophone();
     this.setupVideoToggle();
+  }
+
+  // Whether the microphone can be used. Waits while the browser is still asking
+  // for it, and asks again if it couldn't be opened last time.
+  private openMicrophone(): Promise<boolean> {
+    this.microphone ??= this.recorder.initialize().then(() => true, error => {
+      console.error("Failed to initialize recorder:", error);
+      this.microphone = null;
+      return false;
+    });
+    return this.microphone;
   }
 
   // Stops whatever the mode being left was doing.
@@ -345,7 +355,14 @@ class WebAudioRecorderController {
   async record(): Promise<void> {
     if (this.gettingReady) return;  // a second run would overwrite the first one's timers
     this.gettingReady = true;
+    this.cancelAutoPlay();
+    this.showRecordingMessage(null);
     try {
+      if (!await this.openMicrophone()) {
+        this.showRecordingMessage("Recording can't use the microphone. Allow it, then press record again.");
+        return;
+      }
+      if (isBasicMode() || this.visualizer.isPlaying()) return;  // moved on while the browser was asking
       await this.startRecording();
     } finally {
       this.gettingReady = false;
@@ -355,7 +372,6 @@ class WebAudioRecorderController {
   private async startRecording(): Promise<void> {
     this.stopAddClicks();
     this.cancelAutoPlay();
-    this.showRecordingMessage(null);
     this.recording = true;
     if (this.audioContext.state === "suspended") {
       await this.audioContext.resume();
