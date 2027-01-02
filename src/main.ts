@@ -24,6 +24,7 @@ import {
   PlayRecordControls,
   boolSwitchControls,
   fractionControls,
+  keepOneOn,
   slideControls,
 } from "./controls";
 import {
@@ -172,6 +173,7 @@ class WebAudioRecorderController {
 
     initModes(mode => this.onModeChange(mode));
     this.basicTuner = new BasicTuner(this.audioContext, () => this.recorder.getMediaStream());
+    keepOneOn("basic-metronome-enabled", "basic-tuner-enabled");
     if (!isBasicMode()) this.setupCapture();
 
     const unlockAudio = () => {

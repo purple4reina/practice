@@ -80,6 +80,41 @@ test("Basic, with its tuner off, never asks for the microphone or camera; Scient
   expect(document.getElementById("basic-playing")!.style.display).toBe("none");
 });
 
+test("Basic always has its metronome or its tuner on", async () => {
+  await load("mode=basic");
+  const ids = ["basic-metronome-enabled", "basic-tuner-enabled"];
+  const on = () => ids.map(id => (document.getElementById(id) as HTMLInputElement).checked);
+  const shown = () => ["basic-blocks", "basic-tuner"].map(id => !document.getElementById(id)!.hidden);
+  const saved = async () => {
+    const { default: QueryParams } = await import("./query-params");
+    return ids.map(id => QueryParams.get(id) === "true");
+  };
+  const expectOn = async (metronome: boolean, tuner: boolean) => {
+    for (const state of [on(), shown(), await saved()]) expect(state).toEqual([metronome, tuner]);
+    expect(document.title).toBe(metronome ? "Practice Metronome" : "Practice Tuner");
+  };
+  const toggle = (id: string) => document.getElementById(id)!.click();
+
+  await expectOn(true, false);
+  toggle("basic-metronome-enabled");
+  await expectOn(false, true);
+  toggle("basic-tuner-enabled");
+  await expectOn(true, false);
+  expect(document.getElementById("basic-playing")!.style.display).not.toBe("inline-block");
+  toggle("basic-tuner-enabled");
+  await expectOn(true, true);
+  toggle("basic-tuner-enabled");
+  await expectOn(true, false);
+});
+
+test("a URL with both off opens with the metronome, and without the microphone", async () => {
+  await load("mode=basic&basic-metronome-enabled=false&basic-tuner-enabled=false");
+  expect(document.getElementById("basic-blocks")!.hidden).toBe(false);
+  expect(document.getElementById("basic-tuner")!.hidden).toBe(true);
+  expect(document.title).toBe("Practice Metronome");
+  expect(getUserMedia).not.toHaveBeenCalled();
+});
+
 test("switching while a recording is getting ready means it never starts", async () => {
   await load("");
   click("record");
