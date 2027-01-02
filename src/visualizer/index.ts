@@ -13,43 +13,25 @@ import {
   IntonationData,
 } from './tuner';
 import { noteDisplayName } from './pitch-track';
+import {
+  CHROMATIC_NOTE_NAMES,
+  onsetMarkerColor,
+  pitchColor,
+} from './pitch-colors';
 import TimeBar from './time-bar';
 import {
   SpectrogramResult,
   SPECTROGRAM_BINS,
   binMidi,
 } from './spectrogram';
+import {
+  loudBinRange,
+  renderSpectrogram,
+} from './spectrogram-view';
 
 type VisualizationType = 'waveform' | 'spectrogram' | 'none';
 
-// Spectrogram display tuning (experimental).
-const SPECTROGRAM_FLOOR_DB = -55; // quieter than this (vs the clip's loudest bin) = background
-const SPECTROGRAM_TRIM_DB = -35; // pitch rows whose loudest moment is under this are trimmed off
-const SPECTROGRAM_TRIM_PAD_BINS = 3; // one semitone of margin above/below the trimmed range
 const SPECTROGRAM_HOP_MS = 5.8; // ~256 samples at 44.1 kHz
-// Heatmap that stays purple for most of the range: background -> light purple ->
-// app purple -> deep purple, then only the loudest parts go magenta -> orange -> yellow.
-const SPECTROGRAM_COLOR_STOPS: [number, number, number][] = [
-  [0xf8, 0xf9, 0xfa], [0xe6, 0xd4, 0xfe], [0xa5, 0x5d, 0xfc], [0x5b, 0x1d, 0xa8],
-  [0xc0, 0x26, 0x8a], [0xf5, 0x6a, 0x2a], [0xff, 0xd0, 0x3a],
-];
-
-// RGBA per level. The background -> light purple step is a fade-in of light purple
-// rather than a color blend: it looks the same over the plain background, but lets
-// the pitch colors show through from behind.
-function buildSpectrogramLut(): Uint8ClampedArray {
-  const lut = new Uint8ClampedArray(256 * 4);
-  const segs = SPECTROGRAM_COLOR_STOPS.length - 1;
-  for (let i = 0; i < 256; i++) {
-    const v = (i / 255) * segs, k = Math.min(segs - 1, Math.floor(v)), fr = v - k;
-    const from = SPECTROGRAM_COLOR_STOPS[Math.max(1, k)], to = SPECTROGRAM_COLOR_STOPS[k + 1];
-    for (let c = 0; c < 3; c++) {
-      lut[i * 4 + c] = from[c] * (1 - fr) + to[c] * fr;
-    }
-    lut[i * 4 + 3] = Math.min(1, v) * 255;
-  }
-  return lut;
-}
 
 export interface VisualizerOptions {
   width?: number;
@@ -65,7 +47,7 @@ export interface VisualizerOptions {
   maxZoomDuration?: number; // Maximum zoom duration in ms
 }
 
-const CHROMATIC_NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+type Point = [x: number, y: number];
 
 // A visible loudness point's pitch wash: the rgba fill plus the note name (with
 // octave, e.g. "C4") it came from, so repeated-note onsets can be detected.
@@ -73,55 +55,6 @@ interface WaveformPitch {
   color: string;
   note: string;
 }
-
-function hslToRgb(h: number, s: number, l: number): [number, number, number] {
-  const c = (1 - Math.abs(2 * l - 1)) * s;
-  const hPrime = (h % 360) / 60;
-  const x = c * (1 - Math.abs((hPrime % 2) - 1));
-  const m = l - c / 2;
-
-  let r = 0, g = 0, b = 0;
-  if (hPrime < 1) [r, g, b] = [c, x, 0];
-  else if (hPrime < 2) [r, g, b] = [x, c, 0];
-  else if (hPrime < 3) [r, g, b] = [0, c, x];
-  else if (hPrime < 4) [r, g, b] = [0, x, c];
-  else if (hPrime < 5) [r, g, b] = [x, 0, c];
-  else [r, g, b] = [c, 0, x];
-
-  return [r + m, g + m, b + m];
-}
-
-// WCAG relative luminance - weights green far higher than red or blue, which is exactly
-// why pure yellow-green hues (around E/F/F#/G) look far brighter than red or blue hues
-// at the same HSL lightness.
-function relativeLuminance(r: number, g: number, b: number): number {
-  const linearize = (c: number) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
-  return 0.2126 * linearize(r) + 0.7152 * linearize(g) + 0.0722 * linearize(b);
-}
-
-// Binary search the HSL lightness that makes a given hue hit a target relative luminance.
-// Luminance increases monotonically with lightness for a fixed hue/saturation (l=0 is
-// always black, l=1 is always white), so bisection is safe.
-function lightnessForLuminance(hue: number, saturation: number, targetLuminance: number): number {
-  let lo = 0, hi = 1;
-  for (let i = 0; i < 24; i++) {
-    const mid = (lo + hi) / 2;
-    const [r, g, b] = hslToRgb(hue, saturation, mid);
-    if (relativeLuminance(r, g, b) < targetLuminance) lo = mid; else hi = mid;
-  }
-  return (lo + hi) / 2;
-}
-
-function rgbToHex(r: number, g: number, b: number): string {
-  const toByte = (c: number) => {
-    const hex = Math.round(Math.min(1, Math.max(0, c)) * 255).toString(16);
-    return hex.length === 1 ? `0${hex}` : hex;
-  };
-  return `#${toByte(r)}${toByte(g)}${toByte(b)}`;
-}
-
-const CHROMA_SATURATION = 0.75;
-const CHROMA_TARGET_LUMINANCE = 0.3;
 
 // Ctrl+wheel (trackpad pinch) zoom step, applied as WHEEL_ZOOM_SENSITIVITY ** deltaY per
 // event. deltaY is clamped to WHEEL_ZOOM_MAX_DELTA first so no single anomalous/large event
@@ -131,22 +64,6 @@ const WHEEL_ZOOM_MAX_DELTA = 60;
 // Largest single-event zoom step allowed, shared with touch-pinch so a distance-tracking
 // glitch (currentDistance briefly reading near zero) can't jump the zoom to an extreme either.
 const MAX_SINGLE_STEP_ZOOM_FACTOR = Math.pow(WHEEL_ZOOM_SENSITIVITY, WHEEL_ZOOM_MAX_DELTA);
-
-// Equal-luminance chromatic palette: every note gets the same saturation and the same
-// WCAG relative luminance, varying only hue (evenly spaced around the wheel in note order).
-// This replaces a hand-picked ROYGBIV hex palette where yellow-green notes (E/F/F#/G) were
-// several times brighter than red/blue notes at the same opacity, making them wash out
-// against the light canvas background.
-function buildChromaticColors(): { [key: string]: string } {
-  const colors: { [key: string]: string } = {};
-  CHROMATIC_NOTE_NAMES.forEach((name, i) => {
-    const hue = i * 30;
-    const l = lightnessForLuminance(hue, CHROMA_SATURATION, CHROMA_TARGET_LUMINANCE);
-    const [r, g, b] = hslToRgb(hue, CHROMA_SATURATION, l);
-    colors[name] = rgbToHex(r, g, b);
-  });
-  return colors;
-}
 
 export default class Visualizer {
   private canvas = document.getElementById('waveform-canvas') as HTMLCanvasElement;
@@ -159,6 +76,7 @@ export default class Visualizer {
 
   private options: Required<VisualizerOptions>;
   private loudnessData: LoudnessData[] = [];
+  private maxLoudness: number = 0; // loudest value in loudnessData
   private intonationData: IntonationData | null = null;
   private intonationCache: { clip: Clip; offsetSamples: number; data: IntonationData } | null = null;
   private clicks: Click[] = [];
@@ -213,7 +131,6 @@ export default class Visualizer {
     hiBin: number;
   } | null = null;
   private spectrogramImage: { key: string; image: HTMLCanvasElement } | null = null;
-  private static readonly SPECTROGRAM_LUT = buildSpectrogramLut();
   // Called when analysisReady() may have become true.
   onAnalysisReady: (() => void) | null = null;
   private statsDiv = document.getElementById('visualization-stats') as HTMLElement;
@@ -308,13 +225,14 @@ export default class Visualizer {
     this.canvas.addEventListener('mousedown', (e) => {
       this.clickDownX = e.offsetX;
       if (!this.isPlaybackActive && this.isScrollingEnabled && this.totalDuration > 0) {
-        this.startDrag(e);
+        this.startDrag(e.offsetX);
+        e.preventDefault(); // no text selection during the drag
       }
     });
 
     this.canvas.addEventListener('mousemove', (e) => {
       if (this.isDragging) {
-        this.updateDrag(e);
+        this.updateDrag(e.offsetX);
       } else {
         // Update cursor based on whether dragging is available
         this.updateCursor();
@@ -496,30 +414,20 @@ export default class Visualizer {
     this.tooltipEl.style.top = `${top}px`;
   }
 
-  private startDrag(e: MouseEvent): void {
+  // Drag positions are in CSS pixels from the canvas's left edge.
+  private startDrag(cssX: number): void {
     this.isDragging = true;
-    this.dragStartX = e.offsetX;
+    this.dragStartX = cssX;
     this.dragStartViewTime = this.viewStartTime;
     this.canvas.style.cursor = 'grabbing';
-
-    // Prevent text selection during drag
-    e.preventDefault();
   }
 
-  private updateDrag(e: MouseEvent): void {
-    if (!this.isDragging) return;
+  private updateDrag(cssX: number): void {
+    const deltaX = this.cssToCanvasX(cssX - this.dragStartX);
+    const deltaTime = (deltaX / this.options.width) * this.viewDuration;
 
-    const deltaX = e.offsetX - this.dragStartX;
-    const deltaTime = (this.cssToCanvasX(deltaX) / this.options.width) * this.viewDuration;
-
-    // Calculate new view start time (dragging left moves forward in time, right moves backward)
-    const newViewStartTime = this.dragStartViewTime - deltaTime;
-
-    // Clamp to valid boundaries
-    const maxViewStartTime = Math.max(0, this.totalDuration - this.viewDuration);
-    this.viewStartTime = Math.max(0, Math.min(maxViewStartTime, newViewStartTime));
-
-    // Redraw with new viewport
+    // Dragging left moves forward in time, right moves backward
+    this.viewStartTime = this.clampViewStart(this.dragStartViewTime - deltaTime);
     this.draw();
   }
 
@@ -562,10 +470,7 @@ export default class Visualizer {
       const offsetY = touch.clientY - rect.top;
 
       if (this.isScrollingEnabled) {
-        this.isDragging = true;
-        this.dragStartX = offsetX;
-        this.dragStartViewTime = this.viewStartTime;
-        this.canvas.style.cursor = 'grabbing';
+        this.startDrag(offsetX);
       }
     }
   }
@@ -594,16 +499,7 @@ export default class Visualizer {
       // Single touch drag
       const touch = e.touches[0];
       const rect = this.canvas.getBoundingClientRect();
-      const offsetX = touch.clientX - rect.left;
-
-      const deltaX = offsetX - this.dragStartX;
-      const deltaTime = (this.cssToCanvasX(deltaX) / this.options.width) * this.viewDuration;
-      const newViewStartTime = this.dragStartViewTime - deltaTime;
-
-      const maxViewStartTime = Math.max(0, this.totalDuration - this.viewDuration);
-      this.viewStartTime = Math.max(0, Math.min(maxViewStartTime, newViewStartTime));
-
-      this.draw();
+      this.updateDrag(touch.clientX - rect.left);
     }
   }
 
@@ -639,34 +535,18 @@ export default class Visualizer {
 
     // Calculate new view start time to keep the center point stable
     const centerRatio = centerCanvasX / this.options.width;
-    let newViewStartTime = centerTime - (newViewDuration * centerRatio);
-
-    // Apply bounds more carefully
-    const maxViewStartTime = this.totalDuration - newViewDuration;
-    newViewStartTime = Math.max(0, Math.min(maxViewStartTime, newViewStartTime));
-
-    // Ensure we don't go beyond the data bounds
-    if (newViewStartTime >= 0 && newViewStartTime + newViewDuration <= this.totalDuration + 1) {
-      this.viewDuration = newViewDuration;
-      this.viewStartTime = newViewStartTime;
-      const denominator = this.scheduledDurationMs > 0 ? this.scheduledDurationMs : this.totalDuration;
-      if (denominator > 0) {
-        this.savedZoomFraction = this.viewDuration / denominator;
-      }
-
-      // Update scrolling state
-      this.isScrollingEnabled = this.viewDuration < this.totalDuration;
-      this.updateCursor();
-
-      this.draw();
-    } else {
-      // If bounds check fails, revert to old values
-      console.warn('Zoom bounds check failed, reverting', {
-        newViewStartTime,
-        newViewDuration,
-        totalDuration: this.totalDuration
-      });
+    this.viewDuration = newViewDuration;
+    this.viewStartTime = this.clampViewStart(centerTime - (newViewDuration * centerRatio));
+    const denominator = this.scheduledDurationMs > 0 ? this.scheduledDurationMs : this.totalDuration;
+    if (denominator > 0) {
+      this.savedZoomFraction = this.viewDuration / denominator;
     }
+
+    // Update scrolling state
+    this.isScrollingEnabled = this.viewDuration < this.totalDuration;
+    this.updateCursor();
+
+    this.draw();
   }
 
   private resetZoom(): void {
@@ -692,6 +572,7 @@ export default class Visualizer {
   drawVisualization(clip: Clip, offsetMs: number = 0) {
     const offsetSamples = Math.floor((offsetMs / 1000) * clip.audioBuffer.sampleRate);
     this.loudnessData = this.loudnessAnalyzer.calculateLoudnessFromBuffer(clip.audioBuffer, undefined, offsetSamples);
+    this.maxLoudness = this.loudnessData.reduce((m, d) => Math.max(m, d.loudness), 0);
     this.intonationData = this.computeIntonationData(clip, offsetSamples);
     this.currentClip = clip;
     this.currentOffsetSamples = offsetSamples;
@@ -778,21 +659,7 @@ export default class Visualizer {
   // Stores the result and trims the row range to pitches that ever get loud.
   private setSpectrogramResult(result: SpectrogramResult): void {
     if (!this.spectrogram) return;
-    const { frames, bins, db } = result;
-    const rowMax = new Float32Array(bins).fill(-Infinity);
-    for (let f = 0; f < frames; f++) {
-      for (let b = 0; b < bins; b++) {
-        const v = db[f * bins + b];
-        if (v > rowMax[b]) rowMax[b] = v;
-      }
-    }
-    let lo = 0, hi = bins - 1;
-    while (lo < hi && rowMax[lo] < SPECTROGRAM_TRIM_DB) lo++;
-    while (hi > lo && rowMax[hi] < SPECTROGRAM_TRIM_DB) hi--;
-    this.spectrogram.result = result;
-    this.spectrogram.done = true;
-    this.spectrogram.loBin = Math.max(0, lo - SPECTROGRAM_TRIM_PAD_BINS);
-    this.spectrogram.hiBin = Math.min(bins - 1, hi + SPECTROGRAM_TRIM_PAD_BINS);
+    Object.assign(this.spectrogram, { result, done: true, ...loudBinRange(result) });
     this.spectrogramImage = null;
   }
 
@@ -938,6 +805,7 @@ export default class Visualizer {
 
   clear(): void {
     this.loudnessData = [];
+    this.maxLoudness = 0;
     this.tuner.cancel();
     this.intonationData = null;
     this.intonationCache = null;
@@ -1009,7 +877,7 @@ export default class Visualizer {
     }
 
     if (spectrogramMode) {
-      this.setStats(this.loudnessData.reduce((m, d) => Math.max(m, d.loudness), 0));
+      this.setStats(this.maxLoudness);
     } else {
       this.drawWaveform(this.loudnessData);
     }
@@ -1041,7 +909,7 @@ export default class Visualizer {
   }
 
   private drawGrid(): void {
-    const { width, height, gridColor } = this.options;
+    const { height, gridColor } = this.options;
     this.ctx.strokeStyle = gridColor;
     this.ctx.lineWidth = 0.5;
 
@@ -1052,14 +920,11 @@ export default class Visualizer {
     // so there it stays as faint as the other lines (the loop below draws it).
     if (this.type !== 'spectrogram') {
       this.ctx.lineWidth = 1;
-      this.ctx.beginPath();
-      this.ctx.moveTo(0, centerY);
-      this.ctx.lineTo(width, centerY);
-      this.ctx.stroke();
+      this.drawHorizontalLine(centerY);
     }
 
     const lineEveryLoudness = 50;
-    const maxLoudness = this.loudnessData.reduce((m, d) => Math.max(m, d.loudness), 0) * 1000;
+    const maxLoudness = this.maxLoudness * 1000;
     const maxAmplitude = height * 0.4; // Use 40% of height for each side (80% total)
     const offsetDistance = lineEveryLoudness * maxAmplitude / maxLoudness;
 
@@ -1072,16 +937,10 @@ export default class Visualizer {
     let offset = 0;
     while (offset < (height / 2)) {
       // Upper lines
-      this.ctx.beginPath();
-      this.ctx.moveTo(0, centerY - offset);
-      this.ctx.lineTo(width, centerY - offset);
-      this.ctx.stroke();
+      this.drawHorizontalLine(centerY - offset);
 
       // Lower lines
-      this.ctx.beginPath();
-      this.ctx.moveTo(0, centerY + offset);
-      this.ctx.lineTo(width, centerY + offset);
-      this.ctx.stroke();
+      this.drawHorizontalLine(centerY + offset);
 
       offset += offsetDistance;
     }
@@ -1098,10 +957,7 @@ export default class Visualizer {
       for (let time = startSecond; time <= this.viewStartTime + this.viewDuration; time += secondInterval) {
         if (time >= this.viewStartTime && time <= this.viewStartTime + this.viewDuration) {
           const x = this.timeToX(time);
-          this.ctx.beginPath();
-          this.ctx.moveTo(x, 0);
-          this.ctx.lineTo(x, height);
-          this.ctx.stroke();
+          this.drawVerticalLine(x);
         }
       }
     }
@@ -1122,26 +978,8 @@ export default class Visualizer {
     return this.viewStartTime + (canvasX / this.options.width) * this.viewDuration;
   }
 
-  private static readonly CHROMATIC_COLORS: { [key: string]: string } = buildChromaticColors();
   private static readonly PITCH_BG_LOUDNESS_THRESHOLD = 0.015; // RMS below this = no background color
   private static readonly PITCH_ONSET_MARKER_WIDTH = 1; // px, darker sliver marking where each new pitch color begins
-  // Scaling rgb channels down (shading toward black) muddies saturated hues like pink toward grey/maroon
-  // rather than reading as a darker version of the same color, so keep this mild.
-  private static readonly PITCH_ONSET_DARKEN_FACTOR = 0.9;
-
-  // Segment alpha can be as low as ~0.1, and at that opacity any color gets diluted almost entirely
-  // by the near-white canvas background and reads as grey rather than its hue - so the marker is
-  // always drawn fully opaque, reading as the note's own vivid hue instead of a tint of it.
-  private darkenColor(rgbaColor: string, factor: number): string {
-    const match = rgbaColor.match(/rgba\((\d+), (\d+), (\d+)/);
-    if (!match) return rgbaColor;
-    const [, r, g, b] = match;
-    const dr = Math.round(parseInt(r) * factor);
-    const dg = Math.round(parseInt(g) * factor);
-    const db = Math.round(parseInt(b) * factor);
-    return `rgb(${dr}, ${dg}, ${db})`;
-  }
-
   private getWaveformColors(visibleData: LoudnessData[]): (WaveformPitch | null)[] {
     if (!this.intonationData || this.intonationData.points.length === 0) {
       return visibleData.map(() => null);
@@ -1160,33 +998,8 @@ export default class Visualizer {
 
         if (!intonationPoint) return null;
 
-        // Extract note name without octave (e.g., "C4" -> "C")
-        const noteName = intonationPoint.name.replace(/\d+$/, '');
-        const baseColor = Visualizer.CHROMATIC_COLORS[noteName];
-
-        if (!baseColor) return null;
-
-        // Extract octave number
-        const octaveMatch = intonationPoint.name.match(/\d+$/);
-        const octave = octaveMatch ? parseInt(octaveMatch[0]) : 4;
-
-        // Map octave to opacity: lower octaves = less opaque, higher = more opaque
-        // Range spans octave 1-7 (bass clarinet reaches concert octave 1)
-        // Map octave 1 -> 0.1 opacity, octave 7 -> 0.3 opacity (pastel effect)
-        const minOctave = 1;
-        const maxOctave = 7;
-        const minOpacity = 0.1;
-        const maxOpacity = 0.3;
-
-        const clampedOctave = Math.max(minOctave, Math.min(maxOctave, octave));
-        const opacity = minOpacity + (clampedOctave - minOctave) * (maxOpacity - minOpacity) / (maxOctave - minOctave);
-
-        // Convert hex color to rgba with opacity
-        const r = parseInt(baseColor.slice(1, 3), 16);
-        const g = parseInt(baseColor.slice(3, 5), 16);
-        const b = parseInt(baseColor.slice(5, 7), 16);
-
-        return { color: `rgba(${r}, ${g}, ${b}, ${opacity})`, note: intonationPoint.name };
+        const color = pitchColor(intonationPoint.name);
+        return color ? { color, note: intonationPoint.name } : null;
       }
       return null;
     });
@@ -1202,52 +1015,11 @@ export default class Visualizer {
     const { width, height } = this.options;
     const key = `${this.viewStartTime}|${this.viewDuration}|${result.frames}`;
     if (this.spectrogramImage?.key !== key) {
-      const image = document.createElement('canvas');
-      image.width = width;
-      image.height = height;
-      image.getContext('2d')!.putImageData(
-        this.renderSpectrogram(result, this.spectrogram.loBin, this.spectrogram.hiBin, width, height), 0, 0);
+      const { loBin, hiBin } = this.spectrogram;
+      const image = renderSpectrogram(result, loBin, hiBin, width, height, x => this.xToTime(x));
       this.spectrogramImage = { key, image };
     }
     this.ctx.drawImage(this.spectrogramImage.image, 0, 0);
-  }
-
-  private renderSpectrogram(result: SpectrogramResult, lo: number, hi: number, width: number, height: number): ImageData {
-    const { frames, bins, frameMs, db } = result;
-    const image = this.ctx.createImageData(width, height);
-    const px = image.data, lut = Visualizer.SPECTROGRAM_LUT;
-    const column = new Float32Array(bins);
-    const floor = SPECTROGRAM_FLOOR_DB;
-    // Precompute each pixel row's (fractional) bin; row 0 is the top (highest pitch).
-    const rowBin = new Float32Array(height);
-    for (let y = 0; y < height; y++) rowBin[y] = hi - ((y + 0.5) / height) * (hi - lo);
-
-    for (let x = 0; x < width; x++) {
-      const t0 = this.xToTime(x), t1 = this.xToTime(x + 1);
-      // Frames whose centers fall in this pixel column; at least the nearest one.
-      let f0 = Math.ceil(t0 / frameMs), f1 = Math.floor(t1 / frameMs);
-      if (f1 < f0) { f0 = f1 = Math.round((t0 + t1) / 2 / frameMs); }
-      f0 = Math.max(0, f0); f1 = Math.min(frames - 1, f1);
-      if (f0 > f1) continue; // no data: stays transparent
-      column.fill(-Infinity);
-      // Zoomed out, a column spans many frames: take the loudest (stride caps the cost).
-      const stride = Math.max(1, Math.floor((f1 - f0 + 1) / 16));
-      for (let f = f0; f <= f1; f += stride) {
-        const base = f * bins;
-        for (let b = lo; b <= hi; b++) {
-          const v = db[base + b];
-          if (v > column[b]) column[b] = v;
-        }
-      }
-      for (let y = 0; y < height; y++) {
-        const i = (y * width + x) * 4;
-        const fb = rowBin[y], b0 = Math.floor(fb), b1 = Math.min(hi, b0 + 1), fr = fb - b0;
-        const v = column[b0] * (1 - fr) + column[b1] * fr;
-        const level = Math.max(0, Math.min(255, Math.round(((v - floor) / -floor) * 255)));
-        for (let c = 0; c < 4; c++) px[i + c] = lut[level * 4 + c];
-      }
-    }
-    return image;
   }
 
   // Note name nearest the given canvas y in spectrogram mode, e.g. "C#4/Db4".
@@ -1296,7 +1068,7 @@ export default class Visualizer {
         // note change, and it's easy to confuse with the metronome beat lines.
         if (seg.note !== prevNote) {
           const markerEnd = Math.min(x2, x1 + Visualizer.PITCH_ONSET_MARKER_WIDTH);
-          this.ctx.fillStyle = this.darkenColor(color, Visualizer.PITCH_ONSET_DARKEN_FACTOR);
+          this.ctx.fillStyle = onsetMarkerColor(color);
           this.ctx.fillRect(x1, 0, markerEnd - x1, height);
 
           // Color already includes opacity from getWaveformColors
@@ -1327,48 +1099,29 @@ export default class Visualizer {
 
     if (visibleData.length === 0) return;
 
-    // Find maximum loudness for dynamic scaling
-    const maxLoudness = data.reduce((m, d) => Math.max(m, d.loudness), 0);
-    if (maxLoudness === 0) return; // Avoid division by zero
+    if (this.maxLoudness === 0) return; // Avoid division by zero
 
-    this.setStats(maxLoudness);
+    this.setStats(this.maxLoudness);
 
     const centerY = height / 2;
     const maxAmplitude = height * 0.4; // Use 40% of height for each side (80% total)
 
+    // The outline's upper half, and its mirror image below the center line
+    const upper: Point[] = [];
+    const lower: Point[] = [];
+    for (const point of visibleData) {
+      const x = Math.max(0, this.timeToX(point.timestamp));
+      const amplitude = (point.loudness / this.maxLoudness) * maxAmplitude;
+      upper.push([x, centerY - amplitude]);
+      lower.push([x, centerY + amplitude]);
+    }
+
     // Mask pitch background bands under the waveform with opaque background,
     // then draw translucent waveform fill on top
+    this.tracePath([...upper, ...lower.slice().reverse()]);
+    this.ctx.closePath();
     for (const fillColor of [backgroundColor, waveformColor + '20']) {
       this.ctx.fillStyle = fillColor;
-      this.ctx.beginPath();
-
-      // Upper path
-      let firstPoint = true;
-      for (const point of visibleData) {
-        const x = this.timeToX(point.timestamp);
-        const normalizedLoudness = point.loudness / maxLoudness;
-        const amplitude = normalizedLoudness * maxAmplitude;
-        const y = centerY - amplitude;
-
-        if (firstPoint) {
-          this.ctx.moveTo(Math.max(0, x), y);
-          firstPoint = false;
-        } else {
-          this.ctx.lineTo(Math.max(0, x), y);
-        }
-      }
-
-      // Lower path (in reverse)
-      for (let i = visibleData.length - 1; i >= 0; i--) {
-        const point = visibleData[i];
-        const x = this.timeToX(point.timestamp);
-        const normalizedLoudness = point.loudness / maxLoudness;
-        const amplitude = normalizedLoudness * maxAmplitude;
-        const y = centerY + amplitude;
-        this.ctx.lineTo(Math.max(0, x), y);
-      }
-
-      this.ctx.closePath();
       this.ctx.fill();
     }
 
@@ -1377,46 +1130,33 @@ export default class Visualizer {
     this.ctx.lineWidth = 1;
     this.ctx.lineCap = 'round';
     this.ctx.lineJoin = 'round';
-
-    // Draw upper half
-    this.ctx.beginPath();
-    let firstPoint = true;
-    for (const point of visibleData) {
-      const x = this.timeToX(point.timestamp);
-      const normalizedLoudness = point.loudness / maxLoudness; // Scale to 0-1
-      const amplitude = normalizedLoudness * maxAmplitude;
-      const y = centerY - amplitude; // Upper half
-
-      if (firstPoint) {
-        this.ctx.moveTo(Math.max(0, x), y);
-        firstPoint = false;
-      } else {
-        this.ctx.lineTo(Math.max(0, x), y);
-      }
+    for (const half of [upper, lower]) {
+      this.tracePath(half);
+      this.ctx.stroke();
     }
-    this.ctx.stroke();
+  }
 
-    // Draw lower half (mirrored)
+  // Starts a new path through the points.
+  private tracePath(points: Point[]): void {
     this.ctx.beginPath();
-    firstPoint = true;
-    for (const point of visibleData) {
-      const x = this.timeToX(point.timestamp);
-      const normalizedLoudness = point.loudness / maxLoudness; // Scale to 0-1
-      const amplitude = normalizedLoudness * maxAmplitude;
-      const y = centerY + amplitude; // Lower half
+    points.forEach(([x, y], i) => i === 0 ? this.ctx.moveTo(x, y) : this.ctx.lineTo(x, y));
+  }
 
-      if (firstPoint) {
-        this.ctx.moveTo(Math.max(0, x), y);
-        firstPoint = false;
-      } else {
-        this.ctx.lineTo(Math.max(0, x), y);
-      }
-    }
+  private drawLine(from: Point, to: Point): void {
+    this.tracePath([from, to]);
     this.ctx.stroke();
   }
 
+  private drawVerticalLine(x: number): void {
+    this.drawLine([x, 0], [x, this.options.height]);
+  }
+
+  private drawHorizontalLine(y: number): void {
+    this.drawLine([0, y], [this.options.width, y]);
+  }
+
   private drawMetronomeBeats(): void {
-    const { width, height } = this.options;
+    const { width } = this.options;
 
     // Draw beat markers
     this.ctx.lineWidth = 1;
@@ -1441,10 +1181,7 @@ export default class Visualizer {
         // Only draw if within canvas bounds and has a level
         if (x >= 0 && x <= width && click.level > 0) {
           this.ctx.strokeStyle = this.clickLines[click.level];
-          this.ctx.beginPath();
-          this.ctx.moveTo(x, 0);
-          this.ctx.lineTo(x, height);
-          this.ctx.stroke();
+          this.drawVerticalLine(x);
         }
       }
 
@@ -1503,12 +1240,9 @@ export default class Visualizer {
     if (currentPlaybackTime >= markerTimePosition &&
         this.viewStartTime + this.viewDuration < this.totalDuration) {
 
-      // Calculate new viewport start time to keep the playback marker at the threshold position
-      const newViewStartTime = currentPlaybackTime - (this.viewDuration * this.playbackMarkerPosition);
-
-      // Don't scroll past the end
-      const maxViewStartTime = this.totalDuration - this.viewDuration;
-      this.viewStartTime = Math.min(newViewStartTime, Math.max(0, maxViewStartTime));
+      // Keep the playback marker at the threshold position
+      this.viewStartTime = this.clampViewStart(
+        currentPlaybackTime - (this.viewDuration * this.playbackMarkerPosition));
     }
   }
 
@@ -1533,13 +1267,9 @@ export default class Visualizer {
   }
 
   private drawPositionLine(x: number): void {
-    const { height } = this.options;
     this.ctx.strokeStyle = '#FF0000'; // Red color for playback indicator
     this.ctx.lineWidth = 2;
-    this.ctx.beginPath();
-    this.ctx.moveTo(x, 0);
-    this.ctx.lineTo(x, height);
-    this.ctx.stroke();
+    this.drawVerticalLine(x);
   }
 
   private animatePlayback(): void {

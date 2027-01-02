@@ -1,5 +1,6 @@
 import { expect, describe, test, beforeEach, afterEach, vi } from "vitest";
 import Visualizer from "./index";
+import { SPECTROGRAM_LUT } from "./spectrogram-view";
 import { Clip } from "../clips";
 import { resetDom } from "../test-support/dom";
 import { installFakeCanvasContext } from "../test-support/fake-canvas";
@@ -212,6 +213,25 @@ describe.each([400, 1600])("dragging and zooming a canvas shown %ipx wide", (css
   });
 });
 
+describe("the loudest value", () => {
+  const maxVol = () => document.getElementById("visualization-stats")!.innerText;
+  const clipAt = (level: number) => {
+    const audioBuffer = silentBuffer(500);
+    audioBuffer.getChannelData(0).fill(level);
+    return fakeClip({ audioBuffer });
+  };
+
+  test("follows the clip being shown", () => {
+    const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
+    visualizer.drawVisualization(clipAt(0.5), 0);
+    expect(maxVol()).toContain("Max Vol: 500");
+    visualizer.drawVisualization(clipAt(0.25), 0);
+    expect(maxVol()).toContain("Max Vol: 250");
+    visualizer.clear();
+    expect(maxVol()).toBe("");
+  });
+});
+
 describe("refreshClicks", () => {
   test("redraws the clicks without moving the view", () => {
     const visualizer = new Visualizer(new FakeAudioContext() as unknown as AudioContext);
@@ -419,7 +439,7 @@ describe("pitch colors behind the spectrogram", () => {
   });
 
   test("show through quiet parts, which look unchanged over the plain background", () => {
-    const lut = (Visualizer as any).SPECTROGRAM_LUT as Uint8ClampedArray;
+    const lut = SPECTROGRAM_LUT;
     const alpha = (level: number) => lut[level * 4 + 3];
     expect(alpha(0)).toBe(0);
     expect(alpha(43)).toBe(255); // light purple and louder is solid
