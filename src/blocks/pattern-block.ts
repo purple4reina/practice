@@ -30,18 +30,22 @@ export default class PatternBlock extends Block {
         </div>`,
     });
     this.beats = plusMinusControls(`${this.id}-beats`, { initial: opts.beats || 4, min: 1, max: 16 });
-    this.start = plusMinusControls(`${this.id}-start`, { initial: opts.start || 1, min: 1, max: 16 });
+    // Older URLs can hold a start past the last beat, which plays wrapped around.
+    const initStart = ((opts.start || 1) - 1) % this.beats() + 1;
+    this.start = plusMinusControls(`${this.id}-start`, { initial: initStart, min: 1, max: this.beats });
 
     const initPattern = (opts.pattern || '1,2,2,2').split(',').map((v: string) => parseInt(v));
     this.pattern = new PatternControls(`${this.id}-pattern`, {
       initial: initPattern,
-      start: parseInt(opts.start || "1"),
+      start: this.start(),
     });
 
     div.addEventListener("input", (e) => {
       const target = e.target as HTMLInputElement;
       if (target.id === `${this.id}-beats-val`) {
         this.pattern.setBeatCount(parseInt(target.value));
+        // If the start beat was removed, this moves it to the last beat.
+        document.getElementById(`${this.id}-start-val`)?.dispatchEvent(new Event("change"));
       }
       if (target.id === `${this.id}-start-val`) {
         this.pattern.setStartBeat(parseInt(target.value));

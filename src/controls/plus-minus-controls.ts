@@ -1,8 +1,8 @@
 import Cookies from "../cookies";
 
-// `min` may be a function, for a minimum that moves. Dispatch "change" on the
-// control's input to apply a new minimum to the current value.
-type PlusMinusOpts = { initial: number, min: number | (() => number), max: number };
+// `min` and `max` may be functions, for limits that move. Dispatch "change" on the
+// control's input to apply a new limit to the current value.
+type PlusMinusOpts = { initial: number, min: number | (() => number), max: number | (() => number) };
 
 class PlusMinusControls {
   private _value: number = 0;
@@ -12,13 +12,14 @@ class PlusMinusControls {
   private plusButton: HTMLButtonElement | null = null;
 
   private minValue: () => number;
-  private maxValue: number = 0;
+  private maxValue: () => number;
 
   constructor(name: string, opts: PlusMinusOpts) {
     this._value = Math.trunc(opts.initial);  // whole numbers only, as in parseValue()
     const min = opts.min;
     this.minValue = typeof min === "function" ? min : () => min;
-    this.maxValue = opts.max;
+    const max = opts.max;
+    this.maxValue = typeof max === "function" ? max : () => max;
 
     this.valueInput = document.getElementById(`${name}-val`) as HTMLInputElement | null;
     this.minusButton = document.getElementById(`${name}-minus`) as HTMLButtonElement | null;
@@ -62,7 +63,7 @@ class PlusMinusControls {
   }
 
   private updateValueInputs(): void {
-    this._value = Math.max(this.minValue(), Math.min(this.maxValue, this._value));
+    this._value = Math.max(this.minValue(), Math.min(this.maxValue(), this._value));
     if (this.valueInput) {
       this.valueInput.value = this._value.toString();
       this.valueInput.dispatchEvent(new CustomEvent("input", { bubbles: true }));

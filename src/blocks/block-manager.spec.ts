@@ -5,7 +5,7 @@ import { describe, expect, test } from "vitest";
 import BlockManager from "./index";
 import QueryParams from "../query-params";
 import { resetDom } from "../test-support/dom";
-import { START, RECORD, STOP, DONE, accelerandoParam, metronomeParam, beatsParam, pauseParam } from "../test-support/scenario";
+import { START, RECORD, STOP, DONE, accelerandoParam, metronomeParam, beatsParam, patternParam, pauseParam } from "../test-support/scenario";
 
 type Params = [string, string][];
 
@@ -260,6 +260,55 @@ describe("listeners outside the block", () => {
     click(el, "trash");
     setSpeed("100");
     expect(label.innerText).toBe("BPM (30):");
+  });
+
+  test("a Metronome added while Recording Speed is reduced shows the recording tempo", () => {
+    const manager = load(TAKE);
+    (document.getElementById("rec-speed") as HTMLInputElement).value = "50";
+    manager.newBlock("metronome");
+    const labels = document.querySelectorAll<HTMLElement>("#blocks [id$='-bpm-label']");
+    expect(labels[labels.length - 1].innerText).toBe("BPM (30):");
+  });
+});
+
+describe("a Beat Pattern's start beat", () => {
+  const loadPattern = (beats: number, start: number) => {
+    const levels = Array(beats).fill(2);
+    const manager = load([START, patternParam(beats, start, levels), RECORD, STOP, DONE]);
+    const block = manager["blocks"].find(b => b.type === "pattern")!;
+    return {
+      // The labelled beat, which must be the only one and the one playback uses.
+      start: () => {
+        const labels = [...document.querySelectorAll<HTMLElement>("#blocks .start-beat")].map(el => el.innerText);
+        expect(labels.filter(text => text === "start")).toHaveLength(1);
+        const beat = labels.indexOf("start") + 1;
+        expect(block.getOpts().start).toBe(beat);
+        return beat;
+      },
+      press: (button: string) =>
+        document.querySelector<HTMLElement>(`#blocks [id$="-${button}"]`)!.click(),
+    };
+  };
+
+  test("moves to the last beat when its own is removed, and stays there when beats are added", () => {
+    const { start, press } = loadPattern(6, 6);
+    const pressAndRead = (button: string) => { press(button); return start(); };
+    expect(start()).toBe(6);
+    expect(Array.from({ length: 5 }, () => pressAndRead("beats-minus"))).toEqual([5, 4, 3, 2, 1]);
+    expect(Array.from({ length: 6 }, () => pressAndRead("beats-plus"))).toEqual([1, 1, 1, 1, 1, 1]);
+  });
+
+  test("can't be moved past the last beat", () => {
+    const { start, press } = loadPattern(3, 3);
+    press("start-plus");
+    expect(start()).toBe(3);
+    press("beats-plus");
+    expect(start()).toBe(3);
+  });
+
+  // Older URLs can hold one, and it has always played wrapped around.
+  test("past the last beat in a URL, wraps around", () => {
+    expect(loadPattern(4, 6).start()).toBe(2);
   });
 });
 
