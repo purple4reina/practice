@@ -83,6 +83,10 @@ describe("loading a URL", () => {
     { type: "duration", value: "seconds:abc", want: "seconds:0" },
     { type: "subdivision", value: "recordSubdivisions:abc playbackSubdivisions:abc", want: "recordSubdivisions:1 playbackSubdivisions:1" },
     { type: "pattern", value: "beats:abc start:abc pattern:1,2,2,2", want: "beats:4 start:1 pattern:1,2,2,2" },
+    { type: "pattern", value: "beats:4 start:1 pattern:abc,9", want: "beats:4 start:1 pattern:2,2,2,2" },
+    { type: "pattern", value: "beats:4 start:1 pattern:0,-1,3,4", want: "beats:4 start:1 pattern:0,2,3,2" },
+    { type: "pattern", value: "beats:4 start:4 pattern:1,3", want: "beats:4 start:4 pattern:1,3,2,2" },
+    { type: "pattern", value: "beats:2 start:1 pattern:1,0,3,2", want: "beats:2 start:1 pattern:1,0" },
   ])("with $type $value loads it as $want", async ({ type, value, want }) => {
     load([START, RECORD, [type, value], STOP, DONE]);
     await urlRewritten();
@@ -296,8 +300,7 @@ describe("listeners outside the block", () => {
 });
 
 describe("a Beat Pattern's start beat", () => {
-  const loadPattern = (beats: number, start: number) => {
-    const levels = Array(beats).fill(2);
+  const loadPattern = (beats: number, start: number, levels: number[] = Array(beats).fill(2)) => {
     const manager = load([START, patternParam(beats, start, levels), RECORD, STOP, DONE]);
     const block = manager["blocks"].find(b => b.type === "pattern")!;
     return {
@@ -328,6 +331,10 @@ describe("a Beat Pattern's start beat", () => {
     expect(start()).toBe(3);
     press("beats-plus");
     expect(start()).toBe(3);
+  });
+
+  test("is labelled when the URL has fewer levels than beats", () => {
+    expect(loadPattern(4, 4, [1, 2]).start()).toBe(4);
   });
 
   // Older URLs can hold one, and it has always played wrapped around.

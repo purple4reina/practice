@@ -18,7 +18,7 @@ import {
 type Params = Parameters<typeof buildScenario>[0];
 
 const take = (after: Params, speed = 1, pads = {}) => buildScenario(
-  [START, metronomeParam(60), subdivisionParam(1, 1), patternParam(4, 1, [1, 2, 3, 4]),
+  [START, metronomeParam(60), subdivisionParam(1, 1), patternParam(4, 1, [1, 2, 3, 2]),
     RECORD, beatsParam(4), STOP, ...after, DONE],
   speed, 0, pads,
 );
@@ -41,7 +41,7 @@ describe("blocks between Stop Recording and Stop", () => {
 
   test("they don't change the playback clicks, closing downbeat included", () => {
     const after: Params = [
-      patternParam(3, 1, [4, 4, 4]),
+      patternParam(3, 1, [3, 3, 3]),
       midiParam("c4+d+e+f", { recEnable: true, playEnable: true }),
       beatsParam(2),
     ];

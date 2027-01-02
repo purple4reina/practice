@@ -34,7 +34,9 @@ export default class PatternBlock extends Block {
     const initStart = ((opts.start || 1) - 1) % this.beats() + 1;
     this.start = plusMinusControls(`${this.id}-start`, { saved: initStart, initial: 1, min: 1, max: this.beats });
 
-    const initPattern = (opts.pattern || '1,2,2,2').split(',').map((v: string) => parseInt(v));
+    // One level for each beat, with 2, as for an added beat, where the URL has no valid one.
+    const levels = (opts.pattern || '1,2,2,2').split(',').map((v: string) => parseInt(v));
+    const initPattern = Array.from({ length: this.beats() }, (_, i) => [0, 1, 2, 3].includes(levels[i]) ? levels[i] : 2);
     this.pattern = new PatternControls(`${this.id}-pattern`, {
       initial: initPattern,
       start: this.start(),
