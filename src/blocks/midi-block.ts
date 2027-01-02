@@ -41,7 +41,7 @@ export default class MidiBlock extends Block {
       col_2: `
         <div class="container">
           <div class="col input-group">
-            <input type="text" class="form-control text-left" id="${this.id}-notation" value="${initNotation}">
+            <input type="text" class="form-control text-left" id="${this.id}-notation">
           </div>
         </div>`,
         col_4: `
@@ -75,6 +75,7 @@ export default class MidiBlock extends Block {
 
     const timeSigSelect = document.getElementById(`${this.id}-timesig`) as HTMLSelectElement;
     const notationInput = document.getElementById(`${this.id}-notation`) as HTMLTextAreaElement;
+    notationInput.value = initNotation;  // not in the HTML above: it comes from the URL
     const recEnableCheckbox = document.getElementById(`${this.id}-rec-enable`) as HTMLInputElement;
     const playEnableCheckbox = document.getElementById(`${this.id}-play-enable`) as HTMLInputElement;
 
