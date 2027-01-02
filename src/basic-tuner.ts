@@ -116,12 +116,19 @@ export default class BasicTuner {
         this.show(track(newest), samples);
       }, POLL_MS);
 
+      const listeners = new AbortController();
       cleanup = () => {
+        listeners.abort();
         clearInterval(timer);
         source.disconnect();
         release();
         this.show(null, samples);
       };
+      // Unplugged or blocked. Stopping a track ourselves doesn't send this event.
+      stream.getTracks().forEach(micTrack => micTrack.addEventListener("ended", () => {
+        cleanup();
+        this.error.hidden = false;
+      }, { signal: listeners.signal }));
     };
 
     start().catch(e => {

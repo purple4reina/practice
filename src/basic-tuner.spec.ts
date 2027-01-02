@@ -8,7 +8,7 @@ import { resetDom } from "./test-support/dom";
 
 const HZ = 440 * 2 ** (25 / 1200);  // 25 cents sharp
 
-let getUserMedia: any, stopTrack: any, stream: any, shared: any;
+let getUserMedia: any, stopTrack: any, micTrack: any, stream: any, shared: any;
 
 const context = {
   sampleRate: 44100,
@@ -26,7 +26,8 @@ beforeEach(() => {
   document.body.classList.add("basic-mode");
   vi.useFakeTimers();
   stopTrack = vi.fn();
-  stream = { getTracks: () => [{ stop: stopTrack }] };
+  micTrack = Object.assign(new EventTarget(), { stop: stopTrack });
+  stream = { getTracks: () => [micTrack] };
   shared = null;
   getUserMedia = vi.fn(async () => stream);
   vi.stubGlobal("navigator", { mediaDevices: { getUserMedia } });
@@ -124,6 +125,38 @@ test("says so when the microphone is refused", async () => {
   toggle();
   await vi.advanceTimersByTimeAsync(0);
   expect(document.getElementById("basic-tuner-error")!.hidden).toBe(false);
+});
+
+test.each(["its own", "the recorder's"])("says so when %s microphone is lost while listening, and can be turned off and on", async whose => {
+  if (whose !== "its own") shared = stream;
+  const error = document.getElementById("basic-tuner-error")!;
+  create();
+  toggle();
+  await vi.advanceTimersByTimeAsync(500);
+  expect(note()).toBe("A4");
+  expect(error.hidden).toBe(true);
+
+  micTrack.dispatchEvent(new Event("ended"));
+  await vi.advanceTimersByTimeAsync(500);
+  expect(error.hidden).toBe(false);
+  expect(note()).toBe("");
+
+  shared = null;  // the recorder doesn't share a lost microphone
+  toggle();
+  toggle();
+  await vi.advanceTimersByTimeAsync(500);
+  expect(error.hidden).toBe(true);
+  expect(note()).toBe("A4");
+});
+
+test("a microphone lost after the tuner stopped using it shows nothing", async () => {
+  shared = stream;
+  create();
+  toggle();
+  await vi.advanceTimersByTimeAsync(0);
+  toggle();
+  micTrack.dispatchEvent(new Event("ended"));
+  expect(document.getElementById("basic-tuner-error")!.hidden).toBe(true);
 });
 
 test("the dial points up in tune, left when flat, and fades when quiet", () => {
