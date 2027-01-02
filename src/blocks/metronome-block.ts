@@ -1,6 +1,7 @@
 import { Block } from "./block";
 import { Click, ClickState } from "./clicks";
 import { accelFunctions } from "./accel-functions";
+import { plusMinusHtml } from "./html";
 import { plusMinusControls } from "../controls";
 
 export default class MetronomeBlock extends Block {
@@ -20,9 +21,7 @@ export default class MetronomeBlock extends Block {
             BPM:
           </div>
           <div class="row-col input-group">
-            <button class="btn" id="${this.id}-bpm-minus" type="button" tabindex="-1">-</button>
-            <input type="text" class="form-control" id="${this.id}-bpm-val" value="60" pattern="[0-9]*">
-            <button class="btn" id="${this.id}-bpm-plus" type="button" tabindex="-1">+</button>
+            ${plusMinusHtml(`${this.id}-bpm`, 60)}
           </div>
         </div>`,
     });

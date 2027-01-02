@@ -1,5 +1,6 @@
 import { Block } from "./block";
 import { Click, ClickState } from "./clicks";
+import { keepSpaceKey } from "./html";
 
 // Colors that suit the page, and a pastel of each. Both lists have the same names in
 // the same order, so that the pairs line up in the menu.
@@ -60,10 +61,7 @@ export default class SectionBlock extends Block {
 
     this.input = document.getElementById(`${this.id}-text`) as HTMLInputElement;
     this.input.value = decodeURIComponent(opts.text || "");
-    this.input.addEventListener("keydown", (e) => {
-      // Prevent space from starting/stopping record/play
-      if (e.key === " ") e.stopPropagation();
-    });
+    keepSpaceKey(this.input);
   }
 
   private applyColors(): void {

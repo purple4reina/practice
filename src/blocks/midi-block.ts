@@ -1,5 +1,6 @@
 import { Block } from "./block";
 import { ClickState } from "./clicks";
+import { keepSpaceKey } from "./html";
 import { parseLilypond, MidiSequencer, TRANSPOSE_KEYS, transposeFrequency } from "../midi";
 
 const TIME_SIGNATURES = [
@@ -102,13 +103,9 @@ export default class MidiBlock extends Block {
     timeSigSelect.addEventListener('change', validate);
     notationInput.addEventListener('blur', validate);
     notationInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        validate();
-      } else if (e.key === ' ') {
-        // Prevent space from starting/stopping record/play
-        e.stopPropagation();
-      }
+      if (e.key === 'Enter') validate();
     });
+    keepSpaceKey(notationInput);
   }
 
   private renderTransposeMenu(body: HTMLElement) {

@@ -1,5 +1,12 @@
 import { Click, ClickState } from "./clicks";
+import { controlIcon } from "./html";
 import { randomId } from "../utils";
+
+interface GearMenu {
+  title: string;
+  render(body: HTMLElement): void;  // called each time the menu opens
+  onClose?(): void;
+}
 
 export interface IBlock {
   readonly id: string;
@@ -74,188 +81,151 @@ export abstract class Block implements IBlock {
       highlightTimeout = setTimeout(() => { envelope.classList.remove(colorCls) }, 1000);
     };
 
-    // left controls
-    const leftControls = document.createElement("div");
-    envelope.appendChild(leftControls);
-    leftControls.classList.add("col-1");
-    leftControls.classList.add("left-controls");
-    leftControls.style.paddingLeft = "5px";
+    envelope.appendChild(this.leftControls(parent, envelope));
 
-    if (this.removable) {
-      const moveUp = document.createElement("i");
-      leftControls.appendChild(moveUp);
-      moveUp.classList.add("bi");
-      moveUp.classList.add("bi-chevron-up");
-      moveUp.classList.add("bi-tiny");
-      moveUp.classList.add("block-control");
-      moveUp.style.display = "inline-block";
-      moveUp.setAttribute("hover-color", "cornflowerblue");
-      moveUp.addEventListener("click", async () => {
-        await this.moveUp(this);
-        const prev = envelope.previousSibling;
-        if (prev) {
-          parent.insertBefore(envelope, prev);
-        }
-      });
-
-      const moveDown = document.createElement("i");
-      leftControls.appendChild(moveDown);
-      moveDown.classList.add("bi");
-      moveDown.classList.add("bi-chevron-down");
-      moveDown.classList.add("bi-tiny");
-      moveDown.classList.add("block-control");
-      moveDown.style.display = "inline-block";
-      moveDown.setAttribute("hover-color", "cornflowerblue");
-      moveDown.addEventListener("click", async () => {
-        await this.moveDown(this);
-        const next = envelope.nextSibling;
-        if (next) {
-          parent.insertBefore(next, envelope);
-        }
-      });
-    }
-
-    // block
     const block = document.createElement("div");
     envelope.appendChild(block);
     block.classList.add("col");
 
     const blockDiv = document.createElement("div");
     block.appendChild(blockDiv);
-    blockDiv.classList.add("row");
-    blockDiv.classList.add("g-0");
-    blockDiv.classList.add("p-0");
-    blockDiv.classList.add("align-items-center");
+    blockDiv.classList.add("row", "g-0", "p-0", "align-items-center");
 
     const title = document.createElement("div");
     blockDiv.appendChild(title);
-    title.classList.add("col-1");
-    title.classList.add("block-title");
+    title.classList.add("col-1", "block-title");
     title.innerHTML = `<strong>${opts.title}</strong>`;
     if (opts.info) {
       // Same look as the settings' info icons: shown while hovering the block,
       // always shown dimmed on touch (see .info-row / .info-icon in style.css).
       envelope.classList.add("info-row");
-      // The anchor has no width, so the title centers as if the icon weren't there.
-      const anchor = document.createElement("span");
-      title.appendChild(anchor);
-      anchor.classList.add("info-anchor");
-      const icon = document.createElement("i");
-      anchor.appendChild(icon);
-      icon.classList.add("bi", "bi-info-circle", "bi-tiny", "info-icon");
-      icon.tabIndex = 0;
-      icon.setAttribute("title", opts.info);
-      const touch = document.body.classList.contains("touch-mode");
-      (window as any).bootstrap?.Tooltip && new (window as any).bootstrap.Tooltip(icon, {
-        trigger: touch ? "click" : "hover focus",
-        placement: "right",
-        container: "body",
-        delay: { show: touch ? 0 : 500, hide: 0 },
-      });
+      this.addInfoIcon(title, opts.info);
     }
 
     for (let i = 1; i <=4; i++) {
       const col = document.createElement("div");
       blockDiv.appendChild(col);
-      if (i === 2) {
-        col.classList.add("col");
-      } else {
-        col.classList.add("col-2");
-      }
+      col.classList.add(i === 2 ? "col" : "col-2");
       col.innerHTML = opts[`col_${i}` as keyof typeof opts] || "";
     }
 
-    // right controls
-    const rightControls = document.createElement("div");
-    envelope.appendChild(rightControls);
-    rightControls.classList.add("col-1");
-    rightControls.classList.add("right-controls");
-
-    if (opts.gearMenu) {
-      const gear = document.createElement("i");
-      rightControls.appendChild(gear);
-      gear.classList.add("bi");
-      gear.classList.add("bi-gear");
-      gear.classList.add("bi-tiny");
-      gear.classList.add("block-control");
-      gear.style.display = "inline-block";
-      gear.setAttribute("hover-color", "cornflowerblue");
-
-      const modal = document.createElement("div");
-      rightControls.appendChild(modal);
-      modal.classList.add("block-element");
-      modal.classList.add("block-modal");
-      modal.hidden = true;
-
-      const title = document.createElement("div");
-      modal.appendChild(title);
-      title.classList.add("block-modal-title");
-      title.innerText = opts.gearMenu.title;
-
-      const body = document.createElement("div");
-      modal.appendChild(body);
-
-      const openMenu = () => {
-        opts.gearMenu.render(body);
-        modal.hidden = false;
-      };
-      const closeMenu = () => {
-        if (modal.hidden) return;
-        opts.gearMenu.onClose?.();
-        modal.hidden = true;
-      };
-
-      gear.addEventListener("click", () => {
-        if (modal.hidden) {
-          openMenu();
-        } else {
-          closeMenu();
-        }
-      });
-      document.addEventListener("click", (e) => {
-        if (!modal.hidden && e.target !== gear && !modal.contains(e.target as Node)) {
-          closeMenu();
-        }
-      }, { signal: this.deleted.signal });
-      document.addEventListener("keydown", (e) => {
-        if (!modal.hidden && e.key === "Escape") {
-          closeMenu();
-        }
-      }, { signal: this.deleted.signal });
-    }
-
-    if (this.removable) {
-      const trash = document.createElement("i");
-      rightControls.appendChild(trash);
-      trash.classList.add("bi");
-      trash.classList.add("bi-trash");
-      trash.classList.add("bi-tiny");
-      trash.classList.add("block-control");
-      trash.style.display = "inline-block";
-      trash.setAttribute("hover-color", "red");
-      trash.addEventListener("click", () => {
-        if (this.removable) {
-          this.remove(this);
-          envelope.remove();
-          this.deleted.abort();
-        }
-      });
-    }
-
-    // hovers — skipped in touch mode (icons stay at dimmed CSS color)
-    const overables = envelope.getElementsByClassName("block-control");
-    if (!document.body.classList.contains('touch-mode')) {
-      envelope.addEventListener("mouseenter", () => {
-        [...overables].forEach(e => {
-          (e as HTMLElement).style.color = (e as HTMLElement).getAttribute("hover-color") || "";
-        });
-      });
-      envelope.addEventListener("mouseleave", () => {
-        [...overables].forEach(e => (e as HTMLElement).style.color = "transparent");
-      });
-    }
+    envelope.appendChild(this.rightControls(envelope, opts.gearMenu));
+    this.addHoverColors(envelope);
 
     return block;
+  }
+
+  // The chevrons that move the block.
+  private leftControls(parent: HTMLElement, envelope: HTMLElement): HTMLElement {
+    const controls = document.createElement("div");
+    controls.classList.add("col-1", "left-controls");
+    controls.style.paddingLeft = "5px";
+    if (!this.removable) return controls;
+
+    controls.appendChild(controlIcon("chevron-up", "cornflowerblue", async () => {
+      await this.moveUp(this);
+      const prev = envelope.previousSibling;
+      if (prev) {
+        parent.insertBefore(envelope, prev);
+      }
+    }));
+    controls.appendChild(controlIcon("chevron-down", "cornflowerblue", async () => {
+      await this.moveDown(this);
+      const next = envelope.nextSibling;
+      if (next) {
+        parent.insertBefore(next, envelope);
+      }
+    }));
+    return controls;
+  }
+
+  // The gear, if the block has a menu, and the trash can.
+  private rightControls(envelope: HTMLElement, gearMenu?: GearMenu): HTMLElement {
+    const controls = document.createElement("div");
+    controls.classList.add("col-1", "right-controls");
+
+    if (gearMenu) {
+      this.addGearMenu(controls, gearMenu);
+    }
+    if (this.removable) {
+      controls.appendChild(controlIcon("trash", "red", () => {
+        this.remove(this);
+        envelope.remove();
+        this.deleted.abort();
+      }));
+    }
+    return controls;
+  }
+
+  private addInfoIcon(title: HTMLElement, info: string): void {
+    // The anchor has no width, so the title centers as if the icon weren't there.
+    const anchor = document.createElement("span");
+    title.appendChild(anchor);
+    anchor.classList.add("info-anchor");
+    const icon = document.createElement("i");
+    anchor.appendChild(icon);
+    icon.classList.add("bi", "bi-info-circle", "bi-tiny", "info-icon");
+    icon.tabIndex = 0;
+    icon.setAttribute("title", info);
+    const touch = document.body.classList.contains("touch-mode");
+    (window as any).bootstrap?.Tooltip && new (window as any).bootstrap.Tooltip(icon, {
+      trigger: touch ? "click" : "hover focus",
+      placement: "right",
+      container: "body",
+      delay: { show: touch ? 0 : 500, hide: 0 },
+    });
+  }
+
+  private addGearMenu(controls: HTMLElement, menu: GearMenu): void {
+    const modal = document.createElement("div");
+    modal.classList.add("block-element", "block-modal");
+    modal.hidden = true;
+
+    const title = document.createElement("div");
+    modal.appendChild(title);
+    title.classList.add("block-modal-title");
+    title.innerText = menu.title;
+
+    const body = document.createElement("div");
+    modal.appendChild(body);
+
+    const closeMenu = () => {
+      if (modal.hidden) return;
+      menu.onClose?.();
+      modal.hidden = true;
+    };
+    const gear = controlIcon("gear", "cornflowerblue", () => {
+      if (modal.hidden) {
+        menu.render(body);
+        modal.hidden = false;
+      } else {
+        closeMenu();
+      }
+    });
+    controls.append(gear, modal);
+
+    document.addEventListener("click", (e) => {
+      if (e.target !== gear && !modal.contains(e.target as Node)) {
+        closeMenu();
+      }
+    }, { signal: this.deleted.signal });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeMenu();
+      }
+    }, { signal: this.deleted.signal });
+  }
+
+  // Skipped in touch mode, where the icons stay at their dimmed CSS color.
+  private addHoverColors(envelope: HTMLElement): void {
+    if (document.body.classList.contains("touch-mode")) return;
+    const icons = envelope.getElementsByClassName("block-control") as HTMLCollectionOf<HTMLElement>;
+    envelope.addEventListener("mouseenter", () => {
+      [...icons].forEach(icon => icon.style.color = icon.getAttribute("hover-color") || "");
+    });
+    envelope.addEventListener("mouseleave", () => {
+      [...icons].forEach(icon => icon.style.color = "transparent");
+    });
   }
 
   getOpts(): any {

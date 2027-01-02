@@ -1,6 +1,7 @@
 import { Block } from "./block";
 import { ClickState, emitClick } from "./clicks";
 import { decodeClicksText, encodeClicksText, insertClickAt, parseCustomClicks } from "./custom-clicks";
+import { controlIcon, keepSpaceKey } from "./html";
 
 export default class CustomClicksBlock extends Block {
   static readonly type = "clicks";
@@ -38,27 +39,19 @@ export default class CustomClicksBlock extends Block {
     // Add-mode icon, before the trash can. Its hover color comes from Block's
     // shared hover handling; while add mode is on, CSS keeps it lit.
     this.envelope = document.getElementById(this.id) as HTMLElement;
-    this.addIcon = document.createElement("i");
-    this.addIcon.classList.add("bi", "bi-crosshair", "bi-tiny", "block-control");
-    this.addIcon.style.display = "inline-block";
-    this.addIcon.setAttribute("hover-color", "#a55dfc");
+    this.addIcon = controlIcon("crosshair", "#a55dfc", () => this.onToggleAddMode(this));
     this.addIcon.title = "Click the waveform to add clicks";
     const rightControls = this.envelope.querySelector(".right-controls") as HTMLElement;
     rightControls.insertBefore(this.addIcon, rightControls.firstChild);
-    this.addIcon.addEventListener("click", () => this.onToggleAddMode(this));
 
     const validate = () => {
       input.classList.toggle("is-invalid", parseCustomClicks(input.value) === null);
     };
     input.addEventListener("blur", validate);
     input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        validate();
-      } else if (e.key === " ") {
-        // Prevent space from starting/stopping record/play
-        e.stopPropagation();
-      }
+      if (e.key === "Enter") validate();
     });
+    keepSpaceKey(input);
   }
 
   setAddMode(on: boolean): void {

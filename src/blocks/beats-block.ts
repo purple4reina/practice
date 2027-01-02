@@ -1,5 +1,6 @@
 import { Block } from "./block";
 import { ClickState, beatClicks } from "./clicks";
+import { plusMinusHtml } from "./html";
 import { plusMinusControls } from "../controls";
 
 export default class BeatsBlock extends Block {
@@ -17,10 +18,9 @@ export default class BeatsBlock extends Block {
             Beats:
           </div>
           <div class="row-col input-group">
-            <button class="btn" id="${this.id}-beats-minus" type="button" tabindex="-1">-</button>
-            <input type="text" class="form-control" id="${this.id}-beats-val" value="0" pattern="[0-9]*">
-            <button class="btn" id="${this.id}-beats-plus" type="button" tabindex="-1">+</button>
-          </div>`,
+            ${plusMinusHtml(`${this.id}-beats`, 0)}
+          </div>
+        </div>`,
     });
     this.count = plusMinusControls(`${this.id}-beats`, { initial: opts.count || 0, min: 0, max: 256 });
   }

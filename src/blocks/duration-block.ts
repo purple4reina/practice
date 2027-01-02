@@ -1,5 +1,6 @@
 import { Block } from "./block";
 import { ClickState, beatClicks } from "./clicks";
+import { plusMinusHtml } from "./html";
 import { plusMinusControls } from "../controls";
 
 export default class DurationBlock extends Block {
@@ -17,9 +18,7 @@ export default class DurationBlock extends Block {
             Seconds:
           </div>
           <div class="row-col input-group">
-            <button class="btn" id="${this.id}-duration-minus" type="button" tabindex="-1">-</button>
-            <input type="text" class="form-control" id="${this.id}-duration-val" value="0" pattern="[0-9]*">
-            <button class="btn" id="${this.id}-duration-plus" type="button" tabindex="-1">+</button>
+            ${plusMinusHtml(`${this.id}-duration`, 0)}
           </div>
         </div>`,
     });

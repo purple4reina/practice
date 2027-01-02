@@ -1,5 +1,6 @@
 import { Block } from "./block";
 import { ClickState, Click } from "./clicks";
+import { plusMinusHtml } from "./html";
 import { plusMinusControls } from "../controls";
 
 export default class SubdivisionBlock extends Block {
@@ -19,9 +20,7 @@ export default class SubdivisionBlock extends Block {
               Recording:
             </div>
             <div class="col input-group">
-              <button class="btn" id="${this.id}-rec-subdivisions-minus" type="button" tabindex="-1">-</button>
-              <input type="text" class="form-control" id="${this.id}-rec-subdivisions-val" value="1" pattern="[0-9]*">
-              <button class="btn" id="${this.id}-rec-subdivisions-plus" type="button" tabindex="-1">+</button>
+              ${plusMinusHtml(`${this.id}-rec-subdivisions`, 1)}
             </div>
           </div>
           <div class="row">
@@ -29,9 +28,7 @@ export default class SubdivisionBlock extends Block {
               Playback:
             </div>
             <div class="col input-group">
-              <button class="btn" id="${this.id}-play-subdivisions-minus" type="button" tabindex="-1">-</button>
-              <input type="text" class="form-control" id="${this.id}-play-subdivisions-val" value="1" pattern="[0-9]*">
-              <button class="btn" id="${this.id}-play-subdivisions-plus" type="button" tabindex="-1">+</button>
+              ${plusMinusHtml(`${this.id}-play-subdivisions`, 1)}
             </div>
           </div>
         </div>`,
@@ -48,9 +45,7 @@ export default class SubdivisionBlock extends Block {
           Clicks per beat:
         </div>
         <div class="row-col input-group">
-          <button class="btn" id="${this.id}-rec-subdivisions-minus" type="button" tabindex="-1">-</button>
-          <input type="text" class="form-control" id="${this.id}-rec-subdivisions-val" value="1" pattern="[0-9]*">
-          <button class="btn" id="${this.id}-rec-subdivisions-plus" type="button" tabindex="-1">+</button>
+          ${plusMinusHtml(`${this.id}-rec-subdivisions`, 1)}
         </div>
       </div>`;
   }
