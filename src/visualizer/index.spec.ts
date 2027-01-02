@@ -4,7 +4,9 @@ import { SPECTROGRAM_LUT } from "./spectrogram-view";
 import { Clip } from "../clips";
 import { resetDom } from "../test-support/dom";
 import { installFakeCanvasContext } from "../test-support/fake-canvas";
-import { newVisualizer } from "../test-support/scenario";
+import {
+  beatsParam, buildScenario, metronomeParam, newVisualizer, pauseParam, RECORD, START, STOP,
+} from "../test-support/scenario";
 
 function silentBuffer(durationMs: number, sampleRate = 44100) {
   const length = Math.round((durationMs / 1000) * sampleRate);
@@ -225,6 +227,33 @@ describe("the loudest value", () => {
     expect(maxVol()).toContain("Max Vol: 250");
     visualizer.clear();
     expect(maxVol()).toBe("");
+  });
+});
+
+describe("the click duration", () => {
+  const statsFor = (params: [string, string][], recordSpeed = 1) => {
+    const { clip } = buildScenario(params, recordSpeed, 0);
+    newVisualizer().drawVisualization(clip, 0);
+    return document.getElementById("visualization-stats")!.innerText;
+  };
+
+  test("is the time between clicks, not the length of the closing click", () => {
+    expect(statsFor([metronomeParam(60), START, RECORD, beatsParam(4), STOP])).toContain("Click Dur: 1000ms");
+  });
+
+  test("is longer for a take recorded below full speed", () => {
+    expect(statsFor([metronomeParam(60), START, RECORD, beatsParam(4), STOP], 0.5)).toContain("Click Dur: 2000ms");
+  });
+
+  test("ignores a Pause of 0 ms", () => {
+    expect(statsFor([metronomeParam(60), START, RECORD, beatsParam(2), pauseParam(0), beatsParam(2), STOP]))
+      .toContain("Click Dur: 1000ms");
+  });
+
+  test("is left out when the take has no clicks", () => {
+    const stats = statsFor([metronomeParam(60), START, RECORD, STOP]);
+    expect(stats).toContain("Max Vol");
+    expect(stats).not.toContain("Click Dur");
   });
 });
 

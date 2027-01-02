@@ -807,12 +807,12 @@ export default class Visualizer {
 
       this.statsDiv.innerText = `Max Vol: ${value}${statusInfo}`;
 
-      let fastestClick = Infinity;
-      for (const click of this.clicks) {
-        fastestClick = Math.min(fastestClick, click.delay);
+      // The last click is the end marker, whose length says nothing about the tempo.
+      const delays = this.clicks.slice(0, -1).map(click => click.delay).filter(delay => delay > 0);
+      if (delays.length) {
+        const fastestClick = Math.min(...delays) / this.recordSpeed;
+        this.statsDiv.innerText += `, Click Dur: ${Math.round(fastestClick)}ms`;
       }
-      fastestClick /= this.recordSpeed;
-      this.statsDiv.innerText += `, Click Dur: ${Math.round(fastestClick)}ms`;
     }
   }
 
