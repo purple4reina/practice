@@ -12,7 +12,7 @@ const tests = {
     3297.35214,
     3555.55556,
   ],
-  quadratic: [
+  exponential: [
     1436.81979,
     2312.23066,
     2943.66694,
@@ -21,6 +21,26 @@ const tests = {
     4188.75763,
     4488.25080,
     4753.00924,
+  ],
+  runnerStop: [
+    711.334780,
+    1150.569053,
+    1519.539437,
+    1849.078038,
+    2152.054492,
+    2435.401810,
+    2703.394833,
+    2958.904110,
+  ],
+  quadratic: [
+    1591.647624,
+    2471.363537,
+    3069.926973,
+    3533.194703,
+    3916.412906,
+    4246.252216,
+    4537.685173,
+    4800.000000,
   ],
   cubic: [
     1887.275694,
@@ -31,6 +51,26 @@ const tests = {
     5249.975652,
     5552.768344,
     5818.181818,
+  ],
+  quadraticOut: [
+    745.005131,
+    1152.963063,
+    1485.985409,
+    1782.220806,
+    2057.055599,
+    2318.826024,
+    2572.953815,
+    2823.529412,
+  ],
+  sprintStart: [
+    640.042482,
+    1007.378779,
+    1320.744561,
+    1608.294301,
+    1880.810472,
+    2143.699935,
+    2400.076065,
+    2651.888337,
   ],
   squareRoot: [
     625.642301,
@@ -62,6 +102,36 @@ const tests = {
     3256.47452,
     3555.55556,
   ],
+  circularIn: [
+    1824.518797,
+    3109.115568,
+    4018.836996,
+    4710.172859,
+    5261.714195,
+    5714.358540,
+    6089.944145,
+    6394.340098,
+  ],
+  circularOut: [
+    511.274593,
+    854.830422,
+    1156.259213,
+    1435.616797,
+    1701.630415,
+    1959.294872,
+    2211.998647,
+    2462.376752,
+  ],
+  toss: [
+    1198.666492,
+    1809.653147,
+    2270.305346,
+    2655.129072,
+    2992.261133,
+    3295.877907,
+    3574.294642,
+    3832.877764,
+  ],
 };
 const startTempo = 30  // bpm
 const endTempo = 240  // bpm
@@ -82,6 +152,17 @@ for (const funcName in tests) {
     }
   });
 }
+
+test("toss: a rit is the accel played backwards", () => {
+  const slow = 60 / 60 / 1000;
+  const fast = 120 / 60 / 1000;
+  const time = (thisClick: number, initialTempo: number, finalTempo: number) =>
+    accelFunctions.toss({ thisClick, totalClicks: 8, initialTempo, finalTempo });
+  const total = time(8, slow, fast);
+  for (let i = 0; i <= 8; i++) {
+    expect(time(i, fast, slow)).toBeCloseTo(total - time(8 - i, slow, fast), 5);
+  }
+});
 
 // A tempo that doesn't change gives evenly spaced clicks, whatever the curve.
 describe("equal tempos", () => {

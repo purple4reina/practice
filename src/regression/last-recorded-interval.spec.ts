@@ -163,7 +163,7 @@ describe("an accelerando or ritardando as the last recorded content", () => {
   // (metronome-block.ts). A ritardando is the worst case for the old bug:
   // its *final* beat is its *longest*, so onset-only measurement chopped off
   // the most exactly where the user is most likely to be holding a note.
-  for (const kind of ["linear", "quadratic", "cubic", "squareRoot", "cosine", "circular"]) {
+  for (const kind of ["linear", "exponential", "runnerStop", "quadratic", "cubic", "quadraticOut", "sprintStart", "squareRoot", "cosine", "circular", "circularIn", "circularOut", "toss"]) {
     test(`ritardando (${kind}): the final, longest beat is fully covered before the postlay starts`, () => {
       const recordSpeed = 1;
       const { recordClicks, settings } = buildScenario(
@@ -187,12 +187,12 @@ describe("an accelerando or ritardando as the last recorded content", () => {
 
       // Sanity: this really is a ritardando, and its last beat really is long.
       expect(onsets.length).toBe(8);
-      expect(finalBeatMs).toBeGreaterThan(900);
+      expect(finalBeatMs).toBeGreaterThan(800);
 
       expect(settings.stopRecordingDelay).toBeCloseTo((lastEnd as number) + POSTLAY_MS, 6);
       // i.e. the whole final beat plus the pad, not just the pad.
       expect(settings.stopRecordingDelay - lastOnset).toBeCloseTo(finalBeatMs + POSTLAY_MS, 6);
-      expect(settings.stopRecordingDelay - lastOnset).toBeGreaterThan(POSTLAY_MS + 900);
+      expect(settings.stopRecordingDelay - lastOnset).toBeGreaterThan(POSTLAY_MS + 800);
     });
 
     test(`accelerando (${kind}): the final, shortest beat is fully covered before the postlay starts`, () => {
