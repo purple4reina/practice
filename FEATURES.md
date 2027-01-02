@@ -59,7 +59,7 @@ Build a reusable practice sequence by chaining blocks together. The block sequen
 | **Measures** | Play for a set number of measures (up to 256) |
 | **Duration** | Play for a set number of seconds (up to 10 minutes) |
 | **Pause** | Insert silence (up to 1 minute) |
-| **Accelerando** | Gradually increase tempo from a starting BPM to a target BPM, with selectable curves (linear, quadratic, cosine, circular) |
+| **Accelerando** | Gradually increase tempo from a starting BPM to a target BPM, with selectable curves (linear, quadratic, cubic, cosine, circular) |
 | **MIDI Notation** | Enter notes in Lilypond notation syntax; the app synthesizes and plays them alongside you during recording or playback |
 | **Section** | Name a part of a long sequence, such as "Rehearsal 1"; makes no sound and takes no time. The gear sets its border and background colors |
 | **Start/Stop Recording** | Place recording start and end points anywhere in the sequence |

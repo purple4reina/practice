@@ -27,6 +27,25 @@ export const accelFunctions = {
     return Math.log(1 + (thisClick * k) / initialTempo) / k;
   },
 
+  cubic: (opts: accelFunctionOpts): number => {
+    const { thisClick, totalClicks, initialTempo, finalTempo } = opts;
+    if (Math.abs(finalTempo - initialTempo) < 1e-15) {
+      return thisClick / initialTempo;
+    }
+    const T = 4 * totalClicks / (3 * initialTempo + finalTempo);
+    const A = initialTempo;
+    const B = (finalTempo - initialTempo) / (4 * T**3);
+    let t = thisClick / initialTempo; // initial guess
+    for (let i = 0; i < 50; i++) {
+      const f = A * t + B * t**4 - thisClick;
+      const fp = A + 4 * B * t**3;
+      const tNew = t - f / fp;
+      if (Math.abs(tNew - t) < 1e-12) break;
+      t = tNew;
+    }
+    return t;
+  },
+
   squareRoot: (opts: accelFunctionOpts): number => {
     const { thisClick, totalClicks, initialTempo, finalTempo } = opts;
     if (Math.abs(finalTempo - initialTempo) < 1e-15) {
