@@ -418,8 +418,18 @@ body.video-expanded:not(.basic-mode) {
 #part-gaps {
   position: relative;
   height: 0;
+  margin: 0 1px; /* the canvas's border */
   z-index: 1;
   pointer-events: none;
+}
+/* The red position line, where a gap would hide it. */
+#gap-line {
+  position: absolute;
+  top: 1px;
+  height: 298px;
+  background-color: #ff0000;
+  transform: translateX(-50%);
+  z-index: 1;
 }
 .part-gap {
   position: absolute;

@@ -1,7 +1,7 @@
 import { Click } from "../blocks/clicks";
 import { Clip } from "../clips";
 import { sharpNoteName } from "../pitch";
-import { clipMsAt } from "../part-pauses";
+import { clipMsAt, pauseProgress } from "../part-pauses";
 import QueryParams from "../query-params";
 import {
   LoudnessAnalyzer,
@@ -34,6 +34,7 @@ const SPECTROGRAM_HOP_MS = 5.8; // ~256 samples at 44.1 kHz
 const WIDTH = 800; // canvas pixels; CSS scales the canvas to the page
 const HEIGHT = 300;
 const PART_GAP_PX = 10; // between the boxes of two recorded parts, in CSS pixels
+const POSITION_LINE_WIDTH = 2;
 const BACKGROUND_COLOR = '#f8f9fa';
 const WAVEFORM_COLOR = '#a55dfc';
 const GRID_COLOR = '#babcbf';
@@ -79,6 +80,7 @@ export default class Visualizer {
   private joins: number[] = []; // where the recorded parts meet, in ms; each has a gap
   private gapsCache: { key: string, joins: number[], gaps: { time: number, width: number }[] } | null = null;
   private gapsDiv = document.getElementById('part-gaps') as HTMLElement;
+  private gapLine = document.getElementById('gap-line') as HTMLElement;
   private playbackStartTime: number = 0;
   private playbackStartMs: number = 0; // where in the clip playback started
   private playbackRate: number = 1;
@@ -956,12 +958,14 @@ export default class Visualizer {
   // Lays the gaps over the canvas, which splits it into a box for each part.
   private placeGaps(): void {
     const gaps = this.loudnessData.length > 0 ? this.viewGaps() : [];
-    while (this.gapsDiv.children.length < gaps.length) {
+    this.gapLine.hidden = true; // until the position line is drawn
+    const elements = this.gapsDiv.getElementsByClassName('part-gap');
+    while (elements.length < gaps.length) {
       const gap = document.createElement('div');
       gap.className = 'part-gap';
       this.gapsDiv.appendChild(gap);
     }
-    [...this.gapsDiv.children].forEach((child, i) => {
+    [...elements].forEach((child, i) => {
       const el = child as HTMLElement;
       el.hidden = i >= gaps.length;
       if (el.hidden) return;
@@ -1257,13 +1261,30 @@ export default class Visualizer {
 
     // While scrolling, updateViewport() has just put the view where this lands on
     // the fixed marker position, so there's no need to special-case it.
-    this.drawPositionLine(this.timeToX(elapsedTime));
+    // During a pause, the line crosses the gap instead of waiting at its left side.
+    const progress = pauseProgress(
+      this.joins, this.playbackStartMs, this.playbackRate, Date.now() - this.playbackStartTime);
+    const gap = progress > 0
+      ? this.viewGaps().find(({ time }) => Math.abs(time - elapsedTime) < 0.001)
+      : undefined;
+    this.drawPositionLine(this.timeToX(elapsedTime) + (gap ? gap.width * progress : 0));
   }
 
   private drawPositionLine(x: number): void {
     this.ctx.strokeStyle = '#FF0000'; // Red color for playback indicator
-    this.ctx.lineWidth = 2;
+    this.ctx.lineWidth = POSITION_LINE_WIDTH;
     this.drawVerticalLine(x);
+
+    // The gaps lie over the canvas, so in and right beside one an element shows the line.
+    const nearGap = this.viewGaps().some(({ time, width }) => {
+      const gapX = this.timeToX(time);
+      return x >= gapX - POSITION_LINE_WIDTH && x <= gapX + width + POSITION_LINE_WIDTH;
+    });
+    this.gapLine.hidden = !nearGap;
+    if (nearGap) {
+      this.gapLine.style.left = `${x / WIDTH * 100}%`;
+      this.gapLine.style.width = `${POSITION_LINE_WIDTH / WIDTH * 100}%`;
+    }
   }
 
   private animatePlayback(): void {

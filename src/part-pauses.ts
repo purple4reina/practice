@@ -27,6 +27,15 @@ export function clipMsAt(joinsMs: number[], startMs: number, playbackRate: numbe
   return startMs + (playedMs - pausedMs) * playbackRate;
 }
 
+// How far through a pause playback is at that time, from 0 to 1. 0 outside the pauses.
+export function pauseProgress(joinsMs: number[], startMs: number, playbackRate: number, playedMs: number): number {
+  for (const pauseStart of pauseStartsMs(joinsMs, startMs, playbackRate)) {
+    const progress = (playedMs - pauseStart) / PART_PAUSE_MS;
+    if (progress >= 0 && progress < 1) return progress;
+  }
+  return 0;
+}
+
 // Lengthens the last click of each part by `pauseMs`, and any MIDI note held into the
 // next part. Skips the first `skip` parts, which playback starts after.
 export function addPauses(clicks: Click[], pauseMs: number, skip: number): Click[] {

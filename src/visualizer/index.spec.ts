@@ -655,4 +655,39 @@ describe("a recording in several parts", () => {
       vi.unstubAllGlobals();
     }
   });
+
+  const gapLine = () => document.getElementById("gap-line") as HTMLElement;
+  const lineX = () => parseFloat(gapLine().style.left) * 8;
+
+  test("the red line crosses a gap at a steady speed during the pause", () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("requestAnimationFrame", () => 1);
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    try {
+      const v = show([3000]);
+      const left = v.timeToX(3000);
+      const width = v.timeToX(3000.001) - left;
+      v.startPlayback(0.5, 2000);
+      expect(gapLine().hidden).toBe(true);
+      const after = (ms: number) => { vi.advanceTimersByTime(ms); v.draw(); return lineX(); };
+      for (const [ms, fraction] of [[2000, 0], [50, 0.25], [50, 0.5], [50, 0.75], [49, 0.995]]) {
+        expect(after(ms)).toBeCloseTo(left + width * fraction, 1);
+        expect(gapLine().hidden).toBe(false);
+      }
+      after(200);
+      expect(gapLine().hidden).toBe(true);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test("the red line shows whole when it is stopped at a join, until the take is cleared", () => {
+    const v = show([3000]);
+    v.setCursorMs(3000);
+    expect(gapLine().hidden).toBe(false);
+    expect(lineX()).toBeCloseTo(v.timeToX(3000), 2);
+    v.clear();
+    expect(gapLine().hidden).toBe(true);
+  });
 });
