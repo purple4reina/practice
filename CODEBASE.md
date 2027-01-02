@@ -186,7 +186,7 @@ To add a block type, add its class to `BLOCK_CLASSES` in `src/blocks/index.ts` a
 
 ### Video Recording
 
-`video-recorder.ts` uses `MediaRecorder`. `getSupportedVideoFormat()` picks the first format the browser supports: MP4, then WebM with VP9, then plain WebM. The download gets the matching file extension. Recording is synchronized with audio via `requestVideoFrameCallback` (with `performance.now()` fallback).
+`video-recorder.ts` uses `MediaRecorder`. `getSupportedVideoFormat()` picks the first format the browser supports: MP4, then WebM with VP9, then plain WebM. The download gets the matching file extension. Recording is synchronized with audio via `requestVideoFrameCallback` (with `performance.now()` fallback). Turning Video off stops the camera, or if a take is using it, when that take ends.
 
 ### Visualizer
 

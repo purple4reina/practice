@@ -262,6 +262,7 @@ class WebAudioRecorderController {
       if (!this.videoRecorder.isInitialized()) {
         try {
           await this.videoRecorder.initialize();
+          if (!this.videoEnabled()) return this.releaseCamera();  // turned off while opening
           this.videoPlayer.setLiveStream(this.videoRecorder.getMediaStream());
         } catch (err) {
           console.error("Failed to initialize video recorder:", err);
@@ -278,7 +279,16 @@ class WebAudioRecorderController {
     } else {
       if (videoCol) videoCol.hidden = true;
       this.setVideoExpanded(false, false);
+      this.releaseCamera();
     }
+  }
+
+  // Turns the camera off if Video is off. A take that is using it keeps it until
+  // endRecording() calls this again.
+  private releaseCamera(): void {
+    if (this.videoEnabled() || (this.recording && this.clipSettings.videoEnabled)) return;
+    this.videoRecorder.release();
+    this.videoPlayer.setLiveStream(null);
   }
 
   private setupVideoExpandButton(): void {
@@ -434,6 +444,7 @@ class WebAudioRecorderController {
     this.videoStopPromise = null;
 
     this.recording = false;
+    this.releaseCamera();
     const audioBuffer = this.recorder.getAudioBuffer();
     if (audioBuffer) {
       this.stopAddClicks();  // a recording replaces the captured clip

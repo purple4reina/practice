@@ -286,6 +286,101 @@ test("Scientific's blocks are the same after a visit to Basic", async () => {
 });
 
 // At 0% a take's delays would be infinite, which browsers run at once.
+describe("turning Video off", () => {
+  let cameras: { track: { stop: any }; stream: any }[];
+  let openCamera: () => Promise<any>;
+  const toggleVideo = () => document.getElementById("video-enabled")!.click();
+  const video = () => document.getElementById("video-element") as HTMLVideoElement;
+  const column = () => document.getElementById("video-col")!;
+  const fakeStream = (tracks: any[]) =>
+    ({ getTracks: () => tracks, getVideoTracks: () => tracks, getAudioTracks: () => [] });
+  const addCamera = () => {
+    const track = { stop: vi.fn() };
+    cameras.push({ track, stream: fakeStream([track, { stop: track.stop }]) });
+    return cameras[cameras.length - 1].stream;
+  };
+
+  beforeEach(() => {
+    cameras = [];
+    openCamera = async () => addCamera();
+    getUserMedia.mockImplementation(({ video }: any) => video ? openCamera() : Promise.resolve(fakeStream([])));
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    vi.stubGlobal("MediaStream", class { addTrack() {} });
+    vi.stubGlobal("MediaRecorder", class {
+      static isTypeSupported = () => true;
+      state = "inactive";
+      ondataavailable: any;
+      onstop: any;
+      start() { this.state = "recording"; }
+      stop() {
+        this.state = "inactive";
+        this.ondataavailable({ data: new Blob(["video"]) });
+        this.onstop();
+      }
+    });
+  });
+
+  test("stops every camera track, and turning it on again opens the camera again", async () => {
+    await load("video-enabled=true");
+    expect(video().srcObject).toBe(cameras[0].stream);
+    toggleVideo();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(cameras[0].track.stop).toHaveBeenCalledTimes(2);
+    expect(video().srcObject).toBeNull();
+    expect(column().hidden).toBe(true);
+
+    toggleVideo();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(cameras).toHaveLength(2);
+    expect(cameras[1].track.stop).not.toHaveBeenCalled();
+    expect(video().srcObject).toBe(cameras[1].stream);
+    expect(column().hidden).toBe(false);
+  });
+
+  test("during a recording keeps the camera until the take ends, so its video isn't lost", async () => {
+    await load("video-enabled=true&auto-play=false");
+    const { default: VideoPlayer } = await import("./video-player");
+    const playVideo = vi.spyOn(VideoPlayer.prototype, "play").mockResolvedValue();
+    click("record");
+    await vi.advanceTimersByTimeAsync(6000);
+    toggleVideo();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(cameras[0].track.stop).not.toHaveBeenCalled();
+    click("recording");
+    await vi.advanceTimersByTimeAsync(100);
+    expect(cameras[0].track.stop).toHaveBeenCalledTimes(2);
+    click("play");
+    expect(playVideo).toHaveBeenCalledTimes(1);
+  });
+
+  describe("while the camera is opening", () => {
+    let opened: () => void;
+    beforeEach(() => {
+      openCamera = () => new Promise(resolve => { opened = () => resolve(addCamera()); });
+    });
+
+    test("stops the camera once it opens", async () => {
+      await load("video-enabled=true");
+      toggleVideo();
+      opened();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(cameras[0].track.stop).toHaveBeenCalledTimes(2);
+      expect(column().hidden).toBe(true);
+    });
+
+    test("and on again opens it only once", async () => {
+      await load("video-enabled=true");
+      toggleVideo();
+      toggleVideo();
+      opened();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(getUserMedia.mock.calls.filter(([c]: any) => c.video)).toHaveLength(1);
+      expect(cameras[0].track.stop).not.toHaveBeenCalled();
+      expect(column().hidden).toBe(false);
+    });
+  });
+});
+
 describe("Recording Speed never goes below 1%", () => {
   const slider = () => document.getElementById("rec-speed") as HTMLInputElement;
   const savedSpeed = () => new URLSearchParams(window.location.search).get("rec-speed");

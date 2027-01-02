@@ -26,3 +26,25 @@ test("a superseded play() whose promise rejects does not stop the newer playback
   expect(video.getAttribute("src")).toBe(secondSrc);
   expect((player as any).isPlaying).toBe(true);
 });
+
+test("a camera turned off and on during playback leaves the clip playing, and shows afterwards", async () => {
+  const video = document.getElementById("video-element") as HTMLVideoElement;
+  video.play = vi.fn(async () => {});
+  video.pause = vi.fn();
+  video.load = vi.fn();
+  const player = new VideoPlayerDevice();
+  const [before, after] = [{}, {}] as MediaStream[];
+  player.setLiveStream(before);
+  expect(video.srcObject).toBe(before);
+
+  await player.play(new Blob(), 1, { currentTime: 0 } as AudioContext, 0, 0, 0);
+  player.setLiveStream(null);
+  player.setLiveStream(after);
+  expect(video.srcObject).toBeNull();
+  expect(video.getAttribute("src")).toMatch(/^blob:/);
+
+  player.stop();
+  expect(video.srcObject).toBe(after);
+  player.setLiveStream(null);
+  expect(video.srcObject).toBeNull();
+});

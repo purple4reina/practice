@@ -17,8 +17,12 @@ export default class VideoPlayerDevice {
     this.videoElement = document.getElementById("video-element") as HTMLVideoElement;
   }
 
+  // Shows the camera, or nothing for null. A clip that is playing stays until it stops.
   setLiveStream(stream: MediaStream | null): void {
     this.liveStream = stream;
+    if (this.isPlaying) return;
+    if (stream) this.restoreLivePreview();
+    else this.videoElement.srcObject = null;
   }
 
   async play(

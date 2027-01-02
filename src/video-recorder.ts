@@ -14,6 +14,7 @@ export default class VideoRecorderDevice {
   private readonly format = getSupportedVideoFormat();
   private videoElement: HTMLVideoElement;
   private stream: MediaStream | null = null;
+  private opening: Promise<void> | null = null;  // set while the browser opens the camera
   private mediaRecorder: MediaRecorder | null = null;
   private chunks: Blob[] = [];
   private state: State = State.UNKNOWN;
@@ -26,15 +27,28 @@ export default class VideoRecorderDevice {
     this.videoElement = document.getElementById("video-element") as HTMLVideoElement;
   }
 
-  async initialize(): Promise<void> {
+  // Opens the camera. Calls made while it is opening share the one stream.
+  initialize(): Promise<void> {
+    if (!this.opening) {
+      const done = () => { this.opening = null; };
+      this.opening = this.openCamera();
+      this.opening.then(done, done);
+    }
+    return this.opening;
+  }
+
+  private async openCamera(): Promise<void> {
     this.stream = await navigator.mediaDevices.getUserMedia({
       video: { frameRate: { ideal: 120 } },
       audio: false,
     });
-    this.videoElement.srcObject = this.stream;
-    this.videoElement.muted = true;
-    await this.videoElement.play().catch(() => {});
     this.state = State.STOPPED;
+  }
+
+  // Turns the camera off. Ends any recording's video, so call stop() first.
+  release(): void {
+    this.stream?.getTracks().forEach(track => track.stop());
+    this.stream = null;
   }
 
   isInitialized(): boolean {
