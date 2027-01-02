@@ -23,8 +23,9 @@ export default class MidiBlock extends Block {
 
     const initBottom = parseInt(opts.timeSig) || 4;
     const initNotation = (opts.notation || "").replace(/\+/g, ' ');
-    const initRecEnable = opts.recEnable !== "false";
-    const initPlayEnable = opts.playEnable === "true";
+    // Strings from the URL, but booleans when copied from another block's getOpts().
+    const initRecEnable = String(opts.recEnable) !== "false";
+    const initPlayEnable = String(opts.playEnable) === "true";
 
     this.newBlockDiv(parent, opts.index, {
       title: "MIDI",
