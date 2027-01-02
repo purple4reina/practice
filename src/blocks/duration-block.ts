@@ -1,5 +1,5 @@
 import { Block } from "./block";
-import { Click, ClickState } from "./clicks";
+import { ClickState, beatClicks } from "./clicks";
 import { plusMinusControls } from "../controls";
 
 export default class DurationBlock extends Block {
@@ -27,33 +27,11 @@ export default class DurationBlock extends Block {
   }
 
   *clickIntervalGen(phase: "record" | "play", state: ClickState) {
-    let { bpm, subdivisions, started, recording } = state;
+    const { bpm, subdivisions, started, recording } = state;
     if (bpm > 0 && subdivisions > 0) {
-      const addClick = function* (click: Click) {
-        if (state.accel.enabled) {
-          state.accel.clicks.push(click);
-        } else {
-          yield click;
-        }
-      }
-
       // TODO: if there is an accel in place, this is wrong, must take accel
       // into account when calculating number of beats.
-      const beats = this.seconds() / 60 * state.bpm;
-      const delay = 60 / bpm / subdivisions * 1000;
-      const beatMs = 60 / bpm * 1000;
-      for (let i = 0; i < beats; i++) {
-        const level = state.getLevel();
-        const midiNotes = state.accel.enabled
-          ? undefined
-          : state.getMidiNotesForBeat(beatMs);
-        yield* addClick({ delay, level, started, recording, isBeat: true, midiNotes });
-        for (let j = 0; j < subdivisions - 1; j++) {
-          yield* addClick({ delay, level: 4, started, recording });
-        }
-        state.beatIndex++;
-      }
-
+      yield* beatClicks(state, this.seconds() / 60 * bpm);
     } else {
       yield {
         delay: this.seconds() * 1000,

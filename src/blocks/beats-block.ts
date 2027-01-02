@@ -1,5 +1,5 @@
 import { Block } from "./block";
-import { Click, ClickState } from "./clicks";
+import { ClickState, beatClicks } from "./clicks";
 import { plusMinusControls } from "../controls";
 
 export default class BeatsBlock extends Block {
@@ -26,30 +26,7 @@ export default class BeatsBlock extends Block {
   }
 
   *clickIntervalGen(phase: "record" | "play", state: ClickState) {
-    const addClick = function* (click: Click) {
-      if (state.accel.enabled) {
-        state.accel.clicks.push(click);
-      } else {
-        yield click;
-      }
-    }
-
-    let { bpm, subdivisions, started, recording } = state;
-    if (bpm === 0 || subdivisions === 0) return;
-
-    const delay = 60 / bpm / subdivisions * 1000;
-    const beatMs = 60 / bpm * 1000;
-    for (let i = 0; i < this.count(); i++) {
-      const level = state.getLevel();
-      const midiNotes = state.accel.enabled
-        ? undefined
-        : state.getMidiNotesForBeat(beatMs);
-      yield* addClick({ delay, level, started, recording, isBeat: true, midiNotes });
-      for (let j = 0; j < subdivisions - 1; j++) {
-        yield* addClick({ delay, level: 4, started, recording });
-      }
-      state.beatIndex++;
-    }
+    yield* beatClicks(state, this.count());
   }
 
   getOpts(): any {

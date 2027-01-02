@@ -85,3 +85,33 @@ export interface Click {
   isBeat?: boolean,
   midiNotes?: MidiNote[],
 }
+
+// Yields the click, or holds it if an accelerando is open: the Metronome block
+// that closes the accelerando works out the held clicks' timing.
+export function* emitClick(state: ClickState, click: Click): Generator<Click> {
+  if (state.accel.enabled) {
+    state.accel.clicks.push(click);
+  } else {
+    yield click;
+  }
+}
+
+// The clicks for `beats` beats, each followed by its subdivisions. A fractional
+// number of beats rounds up. Without a tempo there are no clicks.
+export function* beatClicks(state: ClickState, beats: number): Generator<Click> {
+  const { bpm, subdivisions, started, recording } = state;
+  if (bpm === 0 || subdivisions === 0) return;
+
+  const beatMs = 60 / bpm * 1000;
+  const delay = 60 / bpm / subdivisions * 1000;
+  for (let i = 0; i < beats; i++) {
+    const level = state.getLevel();
+    // In an accelerando, the closing Metronome block adds the MIDI notes.
+    const midiNotes = state.accel.enabled ? undefined : state.getMidiNotesForBeat(beatMs);
+    yield* emitClick(state, { delay, level, started, recording, isBeat: true, midiNotes });
+    for (let j = 1; j < subdivisions; j++) {
+      yield* emitClick(state, { delay, level: 4, started, recording });
+    }
+    state.beatIndex++;
+  }
+}

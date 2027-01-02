@@ -1,5 +1,5 @@
 import { Block } from "./block";
-import { Click, ClickState } from "./clicks";
+import { ClickState, emitClick } from "./clicks";
 import { decodeClicksText, encodeClicksText, insertClickAt, parseCustomClicks } from "./custom-clicks";
 
 export default class CustomClicksBlock extends Block {
@@ -105,12 +105,7 @@ export default class CustomClicksBlock extends Block {
         level = state.getLevel();
         state.beatIndex++;
       }
-      const click: Click = { delay: entry.ms, level, started, recording };
-      if (state.accel.enabled) {
-        state.accel.clicks.push(click);
-      } else {
-        yield click;
-      }
+      yield* emitClick(state, { delay: entry.ms, level, started, recording });
     }
   }
 
