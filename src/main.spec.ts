@@ -414,6 +414,12 @@ describe("Recording Speed never goes below 1%", () => {
   });
 });
 
+test("Recording Speed is 100% when the URL's value isn't a number", async () => {
+  await load("rec-speed=abc");
+  expect(new URLSearchParams(window.location.search).get("rec-speed")).toBe("100");
+  expect((document.getElementById("rec-speed") as HTMLInputElement).value).toBe("100");
+});
+
 describe("a clip's playback clicks", () => {
   const midi = (notation: string, playEnable: boolean) =>
     `midi=${encodeURIComponent(encodeURIComponent(`timeSig:4 notation:${notation} recEnable:false playEnable:${playEnable} transpose:C`))}`;

@@ -17,7 +17,8 @@ class SlideControls {
   constructor(name: string, opts: { initial: number, min: number, max: number, step: number, valueSuffix?: string, label?: string }) {
     this._value = opts.initial;
     if (QueryParams.has(name)) {
-      this._value = parseInt(QueryParams.get(name) as string);
+      const saved = parseInt(QueryParams.get(name) as string);
+      if (!isNaN(saved)) this._value = saved;
     }
 
     this.min = opts.min;
