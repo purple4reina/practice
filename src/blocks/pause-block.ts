@@ -1,5 +1,5 @@
 import { Block } from "./block";
-import { Click, ClickState } from "./clicks";
+import { ClickState } from "./clicks";
 import { plusMinusHtml } from "./html";
 import { plusMinusControls } from "../controls";
 

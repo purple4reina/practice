@@ -45,10 +45,6 @@ export default class VideoRecorderDevice {
     return this.stream;
   }
 
-  getMimeType(): string {
-    return this.format.mimeType;
-  }
-
   getFileExtension(): string {
     return this.format.extension;
   }

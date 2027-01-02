@@ -1,5 +1,5 @@
 import { Block } from "./block";
-import { ClickState, Click } from "./clicks";
+import { ClickState } from "./clicks";
 import { plusMinusHtml } from "./html";
 import { plusMinusControls } from "../controls";
 
@@ -11,7 +11,7 @@ export default class SubdivisionBlock extends Block {
 
   constructor(parent: HTMLElement, opts: any) {
     super();
-    const div = this.newBlockDiv(parent, opts.index, {
+    this.newBlockDiv(parent, opts.index, {
       title: "Set Subdivision",
       col_3: opts.basic ? this.basicHtml() : `
         <div class="container">

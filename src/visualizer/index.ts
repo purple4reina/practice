@@ -1,8 +1,5 @@
 import { Click } from "../blocks/clicks";
 import { Clip } from "../clips";
-import {
-  plusMinusControls,
-} from "../controls";
 import { sharpNoteName } from "../pitch";
 import QueryParams from "../query-params";
 import {
@@ -40,7 +37,6 @@ export interface VisualizerOptions {
   waveformColor?: string;
   gridColor?: string;
   showGrid?: boolean;
-  maxTime?: number; // Maximum time range in milliseconds
   scrollThreshold?: number; // When recording is longer than this, enable scrolling (in ms)
   viewportDuration?: number; // How much time to show in viewport when scrolling (in ms)
   minZoomDuration?: number; // Minimum zoom duration in ms
@@ -150,7 +146,6 @@ export default class Visualizer {
       waveformColor: '#a55dfc',
       gridColor: '#babcbf',
       showGrid: true,
-      maxTime: 30000, // 30 seconds default
       scrollThreshold: 15000, // 15 seconds
       viewportDuration: 10000, // 10 seconds
       minZoomDuration: 500, // 0.5 seconds minimum zoom
@@ -461,13 +456,8 @@ export default class Visualizer {
       // Single touch - start drag
       const touch = e.touches[0];
       const rect = this.canvas.getBoundingClientRect();
-      const mouseEvent = new MouseEvent('mousedown', {
-        clientX: touch.clientX,
-        clientY: touch.clientY
-      });
       // Convert touch to mouse coordinates relative to canvas
       const offsetX = touch.clientX - rect.left;
-      const offsetY = touch.clientY - rect.top;
 
       if (this.isScrollingEnabled) {
         this.startDrag(offsetX);
@@ -517,9 +507,6 @@ export default class Visualizer {
   private zoom(factor: number, centerCanvasX: number): void {
     if (!this.totalDuration) return;
 
-    const oldViewDuration = this.viewDuration;
-    const oldViewStartTime = this.viewStartTime;
-
     // Calculate the time point at the center of the zoom
     const centerTime = this.viewStartTime + (centerCanvasX / this.options.width) * this.viewDuration;
 
@@ -546,19 +533,6 @@ export default class Visualizer {
     this.isScrollingEnabled = this.viewDuration < this.totalDuration;
     this.updateCursor();
 
-    this.draw();
-  }
-
-  private resetZoom(): void {
-    if (!this.totalDuration) return;
-
-    this.viewStartTime = 0;
-    this.viewDuration = this.totalDuration > this.options.scrollThreshold
-      ? this.options.viewportDuration
-      : this.totalDuration;
-
-    this.updateScrollingState();
-    this.savedZoomFraction = null;
     this.draw();
   }
 
@@ -843,7 +817,7 @@ export default class Visualizer {
   }
 
   private draw(): void {
-    const { width, height, backgroundColor, waveformColor, gridColor, showGrid } = this.options;
+    const { width, height, backgroundColor, showGrid } = this.options;
 
     // Re-derive the tooltip from the last known cursor position (not just on
     // mousemove) - autoscroll during playback moves viewStartTime under a
@@ -870,7 +844,7 @@ export default class Visualizer {
       if (showGrid) {
         this.drawGrid();
       }
-      this.drawEmptyState();
+      this.setStats();
       return;
     }
 
@@ -1087,7 +1061,7 @@ export default class Visualizer {
   private drawWaveform(data: LoudnessData[]): void {
     if (data.length < 2) return;
 
-    const { width, height, waveformColor, backgroundColor } = this.options;
+    const { height, waveformColor, backgroundColor } = this.options;
 
     // Filter data to only include points in the current viewport
     const visibleData = data.filter(point =>
@@ -1267,14 +1241,5 @@ export default class Visualizer {
 
     this.draw();
     this.animationFrameId = requestAnimationFrame(() => this.animatePlayback());
-  }
-
-  private drawEmptyState(): void {
-    const { width, height } = this.options;
-    this.ctx.fillStyle = '#6c757d';
-    this.ctx.font = '16px system-ui, -apple-system, sans-serif';
-    this.ctx.textAlign = 'center';
-    this.ctx.textBaseline = 'middle';
-    this.setStats();
   }
 }

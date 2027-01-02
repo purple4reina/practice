@@ -167,8 +167,4 @@ export class MidiSequencer {
 
     return result;
   }
-
-  get done(): boolean {
-    return this.noteIndex >= this.notes.length;
-  }
 }

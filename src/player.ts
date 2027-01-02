@@ -3,9 +3,7 @@ export default class PlayerDevice {
   private sourceNode: AudioBufferSourceNode | null = null;
   private gainNode: GainNode;
 
-  private playbackRate: number = 1.0;
   private onEndedCallback: (() => void) | null = null;
-  private startTime: number = 0;
 
   constructor(audioContext: AudioContext) {
     this.audioContext = audioContext;
@@ -21,7 +19,6 @@ export default class PlayerDevice {
     this.sourceNode.playbackRate.value = playbackRate;
     this.sourceNode.connect(this.gainNode);
 
-    this.playbackRate = playbackRate;
     this.onEndedCallback = onEnded || null;
 
     // Only the current source may report its end: a stopped or replaced source
@@ -35,7 +32,6 @@ export default class PlayerDevice {
     };
 
     const startTime = this.audioContext.currentTime;
-    this.startTime = startTime;
     this.sourceNode.start(startTime, Math.max(0, offsetSec));
 
     return startTime;

@@ -2,7 +2,6 @@ import { Click } from "./blocks/clicks";
 import { ClipSettings, Clip } from "./clips";
 import {
   boolSwitchControls,
-  plusMinusControls,
   slideControls,
 } from "./controls";
 import { Synth } from "./synth";
@@ -16,8 +15,6 @@ abstract class Metronome {
   private audioContext: AudioContext;
   private synth: Synth;
 
-  private clickHz: number = 1000;
-  private offbeatHz: number = 750;
   private clickSounds: { [key: number]: ClickSound } = {
     1: { hz: 1000, vol: 2 },
     2: { hz: 900, vol: 2 },

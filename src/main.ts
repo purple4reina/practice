@@ -85,7 +85,6 @@ class WebAudioRecorderController {
   private videoPlayer = new VideoPlayerDevice();
 
   // tools
-  private tapper = new Tapper();
   private drone = new Drone(this.audioContext);
 
   private startRecordingTimeout: number = 0;
@@ -117,6 +116,7 @@ class WebAudioRecorderController {
   private videoEnabled = boolSwitchControls("video-enabled", { initial: false });
 
   constructor() {
+    new Tapper();
     this.playRecordControls.initializeEventListeners({
       record: this.record.bind(this),
       stopRecording: this.stopRecording.bind(this),
@@ -534,10 +534,9 @@ class WebAudioRecorderController {
 }
 
 // Initialize the controller when the page is completely loaded
-let webAudioController: WebAudioRecorderController;
 let saves: Saves;
 window.addEventListener("load", () => {
-  webAudioController = new WebAudioRecorderController();
+  new WebAudioRecorderController();
   saves = new Saves();
   if (syncEnabled) {
     import("./cloud").then(cloud => {

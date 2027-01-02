@@ -1,5 +1,5 @@
 import { Block } from "./block";
-import { ClickState, Click } from "./clicks";
+import { ClickState } from "./clicks";
 import { PatternControls, plusMinusControls } from "../controls";
 
 export default class PatternBlock extends Block {
