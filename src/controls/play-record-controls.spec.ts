@@ -73,3 +73,14 @@ test("in Basic mode Space commits a typed value, then toggles the metronome and 
   expect(callbacks.record).not.toHaveBeenCalled();
   expect(callbacks.toStart).not.toHaveBeenCalled();
 });
+
+test("in Scientific mode Space commits a typed value before it records", () => {
+  const input = document.getElementById("audio-latency-compensator-val") as HTMLInputElement;
+  input.focus();
+  // jsdom fires no change event on blur, so check that the field lost focus first.
+  let focusedAtRecord: Element | null = input;
+  callbacks.record.mockImplementation(() => { focusedAtRecord = document.activeElement; });
+  key(" ", input);
+  expect(callbacks.record).toHaveBeenCalledTimes(1);
+  expect(focusedAtRecord).not.toBe(input);
+});

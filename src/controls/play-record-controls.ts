@@ -26,9 +26,9 @@ export default class PlayRecordControls {
       if (this.offCanvass) return;
       if (e.key === " ") {
         e.preventDefault();
+        if (isBasicMode() && e.repeat) return;
+        (document.activeElement as HTMLElement | null)?.blur();  // commits a value still being typed
         if (isBasicMode()) {
-          if (e.repeat) return;
-          (document.activeElement as HTMLElement | null)?.blur();  // commits a value still being typed
           callbacks.toggleBasic();
         } else if (this.state === State.RECORDING) {
           callbacks.stopRecording();
