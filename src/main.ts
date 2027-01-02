@@ -220,7 +220,7 @@ class WebAudioRecorderController {
   private tryAutoPlay(): void {
     clearTimeout(this.autoPlayTimeout);
     if (!this.autoPlayPending || !this.visualizer.analysisReady()) return;
-    this.autoPlayTimeout = setTimeout(() => {
+    this.autoPlayTimeout = window.setTimeout(() => {
       // Something may have been turned on since; onAnalysisReady tries again.
       if (this.visualizer.analysisReady()) this.play();
     }, 500);
@@ -352,14 +352,14 @@ class WebAudioRecorderController {
 
     this.recordingMetronome.start(this.audioContext.currentTime, this.clipSettings);
 
-    this.startRecordingTimeout = setTimeout(() => {
+    this.startRecordingTimeout = window.setTimeout(() => {
       const audioStartPerfTime = performance.now();
       this.recorder.start();
       if (this.clipSettings.videoEnabled) {
         this.videoRecorder.start(audioStartPerfTime, this.recorder.getMediaStream());
       }
     }, this.clipSettings.startRecordingDelay);
-    this.stopRecordingTimeout = setTimeout(() => {
+    this.stopRecordingTimeout = window.setTimeout(() => {
       // Deliberately not awaited so the recorder's flush can't delay the video
       // stop; stopRecording() awaits this same in-flight stop before it reads
       // the buffer.
@@ -368,7 +368,7 @@ class WebAudioRecorderController {
         this.videoStopPromise = this.videoRecorder.stop();
       }
     }, this.clipSettings.stopRecordingDelay);
-    this.stopTimeout = setTimeout(() => this.endRecording(true), this.clipSettings.stopDelay);
+    this.stopTimeout = window.setTimeout(() => this.endRecording(true), this.clipSettings.stopDelay);
     this.playRecordControls.markRecording();
   }
 

@@ -25,7 +25,7 @@ function fakePoint(name: string): IntonationPoint {
 }
 
 function fakeIntonationData(points: (IntonationPoint | null)[]): IntonationData {
-  return { sampleRate: POINTS_PER_MINUTE, points };
+  return { sampleRate: POINTS_PER_MINUTE, points, done: true };
 }
 
 function mouseEvent(type: string, offsetX: number, offsetY = 0): MouseEvent {

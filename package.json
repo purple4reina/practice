@@ -4,8 +4,8 @@
   "scripts": {
     "dev": "vite",
     "test": "vitest",
-    "build": "tsc && vite build --outDir docs",
-    "build:ios": "tsc && vite build --outDir dist --mode ios",
+    "build": "tsc && tsc -p tsconfig.spec.json && vite build --outDir docs",
+    "build:ios": "tsc && tsc -p tsconfig.spec.json && vite build --outDir dist --mode ios",
     "preview": "vite preview"
   },
   "devDependencies": {

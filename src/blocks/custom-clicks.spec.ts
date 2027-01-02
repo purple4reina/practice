@@ -9,7 +9,7 @@ describe("parseCustomClicks", () => {
   test("entries before any written level have level null", () =>
     expect(parseCustomClicks("100 200 3:300 400")).toEqual([{ level: null, ms: 100 }, { level: null, ms: 200 }, { level: 3, ms: 300 }, { level: 3, ms: 400 }]));
   test("a written 0 carries like any level", () =>
-    expect(parseCustomClicks("0:100 200").map(c => c.level)).toEqual([0, 0]));
+    expect(parseCustomClicks("0:100 200")!.map(c => c.level)).toEqual([0, 0]));
   test.each(["100,200,300", "100 200 300", "100, 200  300", " 100,,200, 300, "])("separators: %j", (t) =>
     expect(parseCustomClicks(t)!.map(c => c.ms)).toEqual([100, 200, 300]));
   test.each(["1 : 520", "1: 520", "1 :520"])("spaces around the colon: %j", (t) =>

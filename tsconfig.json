@@ -116,6 +116,7 @@
   // @types/node - which augments global setTimeout/clearInterval/etc. to
   // return Node's Timeout type instead of DOM's number, breaking the app
   // code's own (correct, browser-facing) use of those globals if it's in
-  // the same program. Keep the production build's type-check on app code only.
+  // the same program. Keep this type-check on app code only;
+  // tsconfig.spec.json checks the specs.
   "exclude": ["**/*.spec.ts", "src/test-support", "vitest.config.ts"]
 }

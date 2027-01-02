@@ -78,7 +78,7 @@ export abstract class Block implements IBlock {
       clearTimeout(highlightTimeout);
       const colorCls = "border-primary";
       envelope.classList.add(colorCls);
-      highlightTimeout = setTimeout(() => { envelope.classList.remove(colorCls) }, 1000);
+      highlightTimeout = window.setTimeout(() => { envelope.classList.remove(colorCls) }, 1000);
     };
 
     envelope.appendChild(this.leftControls(parent, envelope));

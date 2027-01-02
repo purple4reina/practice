@@ -1,10 +1,10 @@
-import { expect, describe, test, beforeEach, vi } from "vitest";
+import { expect, describe, test, beforeEach, vi, type Mock } from "vitest";
 import TimeBar from "./time-bar";
 import { resetDom } from "../test-support/dom";
 
 let el: HTMLElement;
 let bar: TimeBar;
-let onSeek: ReturnType<typeof vi.fn>;
+let onSeek: Mock<(ms: number) => void>;
 
 function pointer(type: string, target: EventTarget, clientX: number, init: MouseEventInit & { pointerId?: number } = {}) {
   const e = new MouseEvent(type, { clientX, bubbles: true, ...init });
