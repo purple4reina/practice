@@ -806,6 +806,14 @@ body.video-expanded:not(.basic-mode) {
   color: #a55dfc !important;
   opacity: 1 !important;
 }
+/* Deleting a Start / Stop Recording pair: the one clicked first, and those to click next */
+.block-control.trash-picked {
+  color: #aaa !important;
+}
+.block-control.trash-partner {
+  color: red !important;
+  opacity: 1 !important;
+}
 .block-element.adding-clicks {
   border: 3px solid #a55dfc;
   box-shadow: 0 0 10px 2px rgba(165, 93, 252, 0.55);

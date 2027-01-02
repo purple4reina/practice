@@ -13,6 +13,19 @@ import { resetDom } from "./dom";
 export class FakeAudioContext {
   sampleRate = 44100;
   currentTime = 0;
+
+  createBuffer(numberOfChannels: number, length: number, sampleRate: number): AudioBuffer {
+    return bufferOf(Array.from({ length: numberOfChannels }, () => new Float32Array(length)), sampleRate);
+  }
+}
+
+// An AudioBuffer that holds these samples, one array per channel.
+export function bufferOf(channels: Float32Array[], sampleRate: number): AudioBuffer {
+  const { length } = channels[0];
+  return {
+    sampleRate, length, duration: length / sampleRate, numberOfChannels: channels.length,
+    getChannelData: (channel: number) => channels[channel],
+  } as unknown as AudioBuffer;
 }
 
 export function newVisualizer(): Visualizer {
@@ -23,7 +36,7 @@ export function realishAudioBuffer(durationMs: number, sampleRate = 44100): Audi
   const length = Math.round((durationMs / 1000) * sampleRate);
   const data = new Float32Array(length);
   for (let i = 0; i < length; i++) data[i] = 0.3 * Math.sin(i * 0.05); // audible throughout, incl. the tail
-  return { sampleRate, length, duration: length / sampleRate, getChannelData: () => data } as unknown as AudioBuffer;
+  return { sampleRate, length, duration: length / sampleRate, numberOfChannels: 1, getChannelData: () => data } as unknown as AudioBuffer;
 }
 
 // `pads` sets the prelay/postlay (ms); either one left out takes ClipSettings' default.

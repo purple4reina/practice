@@ -62,7 +62,7 @@ Build a reusable practice sequence by chaining blocks together. The block sequen
 | **Accelerando** | Gradually change tempo from a starting BPM to a target BPM, faster (accelerando) or slower (ritardando), with 16 selectable curves (circular out, cubic out, sprint start, square root, quadratic out, runner stop, linear, exponential, toss, quadratic, cubic, circular in, circular, arccosine, cosine, circular in out), each drawn in the menu and on the block for the tempos around it |
 | **MIDI Notation** | Enter notes in Lilypond notation syntax; the app synthesizes and plays them alongside you during recording or playback |
 | **Section** | Name a part of a long sequence, such as "Rehearsal 1"; makes no sound and takes no time. The gear sets its border and background colors |
-| **Start/Stop Recording** | Place recording start and end points anywhere in the sequence |
+| **Start/Stop Recording** | Place recording start and end points anywhere in the sequence. Add more pairs to record several parts in one take; they are joined into one recording without the gaps between them |
 
 Practice sequences are saved and can be shared as a URL — send your setup to a student or colleague and they can load it instantly.
 

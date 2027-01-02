@@ -3,7 +3,9 @@ import { expect, describe, test, beforeEach, afterEach, vi } from "vitest";
 import { resetDom } from "./test-support/dom";
 import { installFakeCanvasContext } from "./test-support/fake-canvas";
 import { installFakeLocalStorage } from "./test-support/fake-storage";
-import { realishAudioBuffer } from "./test-support/scenario";
+import { FakeAudioContext, realishAudioBuffer } from "./test-support/scenario";
+
+const createFakeBuffer = new FakeAudioContext().createBuffer;
 
 let initialize: any, start: any, play: any, getUserMedia: any;
 let listeners: AbortController;
@@ -39,6 +41,7 @@ beforeEach(() => {
     destination = {};
     resume = async () => {};
     audioWorklet = { addModule: async () => {} };
+    createBuffer = createFakeBuffer;
     createMediaStreamSource = () => ({});
     createGain = () => ({ gain: { value: 0 }, connect: () => {} });
   });
@@ -685,5 +688,114 @@ describe("auto-play after a recording", () => {
     finish();
     await vi.advanceTimersByTimeAsync(1000);
     expect(play).toHaveBeenCalledTimes(plays);
+  });
+});
+
+// Two beats, a gap of four, and three more beats, at 60 bpm.
+describe("a take with two recorded parts", () => {
+  const MIDI = encodeURIComponent(encodeURIComponent("timeSig:4 notation:c4+d+e recEnable:false playEnable:true transpose:C"));
+  const beats = (count: number) => `beats=count%253A${count}`;
+  const BLOCKS = `auto-play=false&start=&metronome=bpm%253A60&midi=${MIDI}&record=&${beats(2)}&stop=&${beats(4)}&record=&${beats(3)}&stop=&done=`;
+  const RECORDED_MS = 100 + 9000 + 350;
+
+  async function record(ms: number) {
+    click("record");
+    await vi.advanceTimersByTimeAsync(ms);
+  }
+
+  async function playedClip() {
+    const { PlaybackMetronome } = await import("./metronome");
+    const metronome = vi.spyOn(PlaybackMetronome.prototype, "start").mockImplementation(() => {});
+    click("play");
+    const clip = metronome.mock.lastCall![1];
+    click("playing");
+    return clip;
+  }
+
+  const loadTake = async (query = "") => {
+    await load(BLOCKS + query);
+    const { default: Recorder } = await import("./recorder");
+    vi.spyOn(Recorder.prototype, "getAudioBuffer").mockImplementation(() => realishAudioBuffer(RECORDED_MS));
+  };
+
+  test("plays as one recording without the gap", async () => {
+    await loadTake();
+    await record(12000);
+    click("play");
+    expect(play.mock.lastCall[0].duration).toBeCloseTo(5.9, 3);
+  });
+
+  test("keeps its click times when a MIDI block's Playback is switched", async () => {
+    const delays = [1000, 1000, 450, 1000, 1000, 1000, 350];
+    await loadTake();
+    await record(12000);
+    const before = await playedClip();
+    expect(before.playClicks.map(c => c.delay)).toEqual(delays);
+    expect(before.playClicks.flatMap(c => c.midiNotes ?? [])).toHaveLength(3);
+    document.querySelector<HTMLInputElement>('#blocks [id$="-play-enable"]')!.click();
+    const after = await playedClip();
+    expect(after.playClicks.map(c => c.delay)).toEqual(delays);
+    expect(after.playClicks.flatMap(c => c.midiNotes ?? [])).toHaveLength(0);
+  });
+
+  describe("with video", () => {
+    let events: [string, number][];  // ms since the video last started
+
+    beforeEach(() => {
+      events = [];
+      let startedAt = 0;
+      const log = (name: string) => events.push([name, Math.round(performance.now() - startedAt)]);
+      const tracks = [{ stop() {} }];
+      const stream = { getTracks: () => tracks, getVideoTracks: () => tracks, getAudioTracks: () => [] };
+      getUserMedia.mockImplementation(async ({ video }: any) => video ? stream : { ...stream, getTracks: () => [] });
+      vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+      vi.stubGlobal("MediaStream", class { addTrack() {} });
+      vi.stubGlobal("MediaRecorder", class {
+        static isTypeSupported = () => true;
+        state = "inactive";
+        ondataavailable: any;
+        onstop: any;
+        start() { this.state = "recording"; startedAt = performance.now(); log("start"); }
+        pause() { this.state = "paused"; log("pause"); }
+        resume() { this.state = "recording"; log("resume"); }
+        stop() {
+          this.state = "inactive";
+          log("stop");
+          this.ondataavailable({ data: new Blob(["video"]) });
+          this.onstop();
+        }
+      });
+    });
+
+    const expectPausedInGap = () => {
+      expect(events.map(([name]) => name)).toEqual(["start", "pause", "resume", "stop"]);
+      // A timer of 0 ms, which starts the video, runs after 1 ms.
+      [0, 2450, 6000, RECORDED_MS].forEach((ms, i) => expect(Math.abs(events[i][1] - ms)).toBeLessThanOrEqual(1));
+    };
+
+    test("pauses it in the gap", async () => {
+      await loadTake("&video-enabled=true");
+      await record(12000);
+      expectPausedInGap();
+    });
+
+    test("a take stopped early doesn't pause the next one", async () => {
+      await loadTake("&video-enabled=true");
+      await record(1100);
+      click("recording");
+      await vi.advanceTimersByTimeAsync(0);
+      events.length = 0;
+      await record(12000);
+      expectPausedInGap();
+    });
+
+    test("a take stopped in the gap still has its video", async () => {
+      await loadTake("&video-enabled=true");
+      await record(4000);
+      click("recording");
+      await vi.advanceTimersByTimeAsync(0);
+      expect((await playedClip()).videoBlob).not.toBeNull();
+      expect(events.map(([name]) => name)).toEqual(["start", "pause", "stop"]);
+    });
   });
 });

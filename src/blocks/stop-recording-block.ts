@@ -1,8 +1,7 @@
-import { Block } from "./block";
+import { RecordingBlock } from "./recording-block";
 import { ClickState } from "./clicks";
 
-export default class StopRecordingBlock extends Block {
-  readonly removable: boolean = false;
+export default class StopRecordingBlock extends RecordingBlock {
   static readonly type = "stop";
 
   constructor(parent: HTMLElement, opts: any) {

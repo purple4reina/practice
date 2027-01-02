@@ -1,5 +1,6 @@
 import audioBufferToWav from 'audiobuffer-to-wav';
 import { Click } from "./blocks/clicks";
+import { Cut, cutClicks, findCuts } from "./cuts";
 
 export const DEFAULT_PRELAY_MS = 100;
 export const DEFAULT_POSTLAY_MS = 350;
@@ -13,7 +14,8 @@ const STOP_GRACE_MS = 100;
 export class ClipSettings {
   public recordClicks: Click[];
   public playClicks: Click[];
-  // `playClicks` with the MIDI notes that are switched on now.
+  // `playClicks` with the MIDI notes that are switched on now. Both still hold the
+  // whole gaps between the recorded parts.
   public currentPlayClicks: () => Click[] = () => this.playClicks;
 
   public recordSpeed: number;
@@ -22,6 +24,8 @@ export class ClipSettings {
   public startRecordingDelay: number;
   public stopRecordingDelay: number;
   public stopDelay: number;
+  public cuts: Cut[];       // in unscaled click time, from the first recorded click
+  public audioCuts: Cut[];  // the same, in ms from the start of the recorded audio
   public latency: number;
   public videoEnabled: boolean;
   public videoLatencyMs: number;
@@ -65,6 +69,10 @@ export class ClipSettings {
     // With none, trackEndMs equals lastClickEndMs.
     this.stopDelay =
       this.recordingPrelay + trackEndMs / this.recordSpeed + this.recordPostlay + STOP_GRACE_MS;
+
+    this.cuts = findCuts(this.recordClicks.slice(0, -1), recordSpeed, prelayMs, postlayMs);
+    const audioMs = (clickMs: number) => prelayMs + clickMs / recordSpeed;
+    this.audioCuts = this.cuts.map(({ fromMs, toMs }) => ({ fromMs: audioMs(fromMs), toMs: audioMs(toMs) }));
 
     this.latency = latency;
     this.videoEnabled = videoEnabled;
@@ -114,15 +122,19 @@ export class Clip {
   // of prelay, so only this take's difference from it is added.
   public clickOffsetMs: number;
 
+  // `audioBuffer` must already be without `settings.audioCuts`.
   constructor(settings: ClipSettings, audioBuffer: AudioBuffer) {
     this.audioBuffer = audioBuffer;
-    this.currentPlayClicks = settings.currentPlayClicks;
-    this.playClicks = settings.currentPlayClicks();  // a switch may have changed during the take
+    this.currentPlayClicks = () => cutClicks(settings.currentPlayClicks(), settings.cuts);
+    this.playClicks = this.currentPlayClicks();  // a switch may have changed during the take
     this.recordSpeed = settings.recordSpeed;
     this.latency = settings.latency;
     this.clickOffsetMs = settings.latency + settings.recordingPrelay - LATENCY_TUNED_PRELAY_MS;
     this.videoLatencyMs = settings.videoLatencyMs;
-    this.scheduledDurationMs = settings.stopRecordingDelay - settings.startRecordingDelay;
+    this.scheduledDurationMs = settings.audioCuts.reduce(
+      (ms, cut) => ms - (cut.toMs - cut.fromMs),
+      settings.stopRecordingDelay - settings.startRecordingDelay,
+    );
   }
 
   // A clip of audio captured from elsewhere (Capture from YouTube). The music
@@ -130,6 +142,9 @@ export class Clip {
   static fromCapture(settings: ClipSettings, audioBuffer: AudioBuffer): Clip {
     const clip = new Clip(settings, audioBuffer);
     clip.captured = true;
+    // Its audio isn't cut, so its clicks keep the whole gaps.
+    clip.currentPlayClicks = settings.currentPlayClicks;
+    clip.playClicks = settings.currentPlayClicks();
     clip.recordSpeed = 1;
     clip.latency = 0;
     clip.clickOffsetMs = 0;

@@ -1,7 +1,7 @@
-// Start, Start Recording, Stop Recording and Stop appear exactly once. The Add
-// Block menu doesn't offer them and they can't be removed, but a URL (typed by
-// hand, or restored from a save) can list one of them more than once.
-import { describe, expect, test } from "vitest";
+// Start and Stop appear exactly once. Start Recording and Stop Recording come in
+// pairs between them. A URL (typed by hand, or restored from a save) can break
+// these rules, so loading one repairs it.
+import { afterEach, describe, expect, test } from "vitest";
 import BlockManager from "./index";
 import QueryParams from "../query-params";
 import { resetDom } from "../test-support/dom";
@@ -41,16 +41,19 @@ describe("loading a URL", () => {
     for (const t of ONCE) expect(countBlocks(t), t).toBe(1);
   });
 
-  test("keeps the first one: only the beats between the first Start Recording and Stop Recording are recorded", () => {
-    const manager = load([
+  test("loads both pairs, and keeps them in the URL", async () => {
+    load([
       START, metronomeParam(60),
       RECORD, beatsParam(2), STOP,
       pauseParam(750),
       RECORD, beatsParam(3), STOP,
       DONE,
     ]);
-    // 2 recorded beats + the closing downbeat
-    expect(manager.playClicks()).toHaveLength(3);
+    await urlRewritten();
+    for (const type of ["record", "stop"]) {
+      expect(countBlocks(type), type).toBe(2);
+      expect(countInUrl(type), type).toBe(2);
+    }
   });
 
   test("rewrites the URL without the duplicates, so a save made from it has none", async () => {
@@ -201,6 +204,117 @@ describe("inserting with a +", () => {
     const menus = [...document.querySelectorAll("#blocks .insert-point .dropdown-menu")];
     expect(menus).toHaveLength(TAKE.length * 4);
     for (const menu of menus) expect(values(menu)).toEqual(all);
+  });
+});
+
+describe("adding a Start / Stop Recording pair", () => {
+  const blockEls = () => [...document.querySelectorAll<HTMLElement>("#blocks > .block-element")];
+  const order = () => blockEls().map(el => [...el.classList].find(c => /^block-(?!element)/.test(c))!.slice(6));
+  const urlOrder = () => [...QueryParams.getAll()].map(([key]) => key);
+
+  test.each([
+    ["Add Block puts it above Stop", () => document.getElementById("add-block")!,
+      "start metronome record beats stop record stop done", [5, 6]],
+    ["a + inside a pair splits it", () => blockEls()[3].querySelector(".insert-above")!,
+      "start metronome record stop record beats stop done", [3, 4]],
+    ["a + outside a pair adds a new part", () => blockEls()[1].querySelector(".insert-above")!,
+      "start record stop metronome record beats stop done", [1, 2]],
+  ])("%s", async (_name, menu, expected, added) => {
+    load(TAKE);
+    menu().querySelector<HTMLElement>('button[value="recording"]')!.click();
+    expect(order().join(" ")).toBe(expected);
+    expect(blockEls().flatMap((el, i) => el.classList.contains("border-primary") ? [i] : [])).toEqual(added);
+    for (const i of added) expect(blockEls()[i].querySelector(".bi-chevron-up, .bi-chevron-down")).toBeNull();
+    await urlRewritten();
+    expect(urlOrder().join(" ")).toBe(expected);
+  });
+});
+
+describe("deleting a Start / Stop Recording pair", () => {
+  const blockEls = () => [...document.querySelectorAll<HTMLElement>("#blocks > .block-element")];
+  const order = () => blockEls().map(el => [...el.classList].find(c => /^block-(?!element)/.test(c))!.slice(6)).join(" ");
+  const urlOrder = () => [...QueryParams.getAll()].map(([key]) => key).join(" ");
+  const recordingEls = () => blockEls().filter(el => el.matches(".block-record, .block-stop"));
+  const trashCans = () => recordingEls().map(el => el.querySelector<HTMLElement>(".bi-trash")!);
+  const marks = () => trashCans().map(icon =>
+    icon.classList.contains("trash-partner") ? "partner" : icon.classList.contains("trash-picked") ? "picked" : "");
+  const TWO: Params = [START, metronomeParam(60), RECORD, beatsParam(2), STOP, pauseParam(750), RECORD, ["measures", ""], STOP, DONE];
+  const THREE: Params = [...TWO.slice(0, -1), RECORD, STOP, DONE];
+
+  // Every test's BlockManager still listens to the document, so leave nothing picked.
+  afterEach(() => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+
+  test("the trash cans show only while there is more than one pair", () => {
+    const shown = () => trashCans().map(icon => icon.style.display != "none");
+    load(TAKE);
+    expect(shown()).toEqual([false, false]);
+    document.querySelector<HTMLElement>('#add-block button[value="recording"]')!.click();
+    expect(shown()).toEqual([true, true, true, true]);
+    trashCans()[0].click();
+    trashCans()[1].click();
+    expect(shown()).toEqual([false, false]);
+  });
+
+  test("the first click only marks the possible partners", () => {
+    load(TWO);
+    const before = order();
+    trashCans()[1].click();
+    expect(marks()).toEqual(["partner", "picked", "partner", ""]);
+    expect(order()).toBe(before);
+  });
+
+  test.each([
+    ["the next Start joins the parts", 1, 2, "start metronome record beats pause measures stop done"],
+    ["the Start before it deletes the first part", 1, 0, "start metronome beats pause record measures stop done"],
+    ["from the last Stop, its Start deletes the last part", 3, 2, "start metronome record beats stop pause measures done"],
+  ])("then clicking %s", async (_name, first, second, expected) => {
+    load(TWO);
+    trashCans()[first].click();
+    trashCans()[second].click();
+    expect(order()).toBe(expected);
+    expect(marks()).toEqual(["", ""]);
+    await urlRewritten();
+    expect(urlOrder()).toBe(expected);
+  });
+
+  test("gives clicks for the blocks that are left", () => {
+    const manager = load(TWO);
+    trashCans()[1].click();
+    trashCans()[0].click();
+    expect(manager.recordClicks()).toEqual(
+      load([START, metronomeParam(60), beatsParam(2), pauseParam(750), RECORD, ["measures", ""], STOP, DONE]).recordClicks());
+  });
+
+  test.each<[string, () => void]>([
+    ["the same trash can again", () => trashCans()[1].click()],
+    ["Escape", () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))],
+    ["a click on the page", () => document.body.click()],
+    ["a recording block that can't be its partner", () => trashCans()[4].click()],
+  ])("is canceled by %s", (_name, cancel) => {
+    load(THREE);
+    const before = order();
+    trashCans()[1].click();
+    expect(marks()).toContain("picked");
+    cancel();
+    expect(marks()).toEqual(["", "", "", "", "", ""]);
+    expect(order()).toBe(before);
+  });
+
+  test("is canceled by another block's chevron, which still moves the block", async () => {
+    load(TWO);
+    trashCans()[1].click();
+    blockEls()[5].querySelector<HTMLElement>(".bi-chevron-down")!.click();
+    await new Promise(resolve => setTimeout(resolve, 150));
+    expect(marks()).toEqual(["", "", "", ""]);
+    expect(order()).toBe("start metronome record beats stop record pause measures stop done");
+  });
+
+  test("the last pair can't be deleted", () => {
+    load(TAKE);
+    const before = order();
+    trashCans()[0].click();
+    trashCans()[1].click();
+    expect(order()).toBe(before);
   });
 });
 

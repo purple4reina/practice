@@ -15,6 +15,7 @@ import googleLogin, { googleSignOut } from "./login";
 import QueryParams from "./query-params";
 import { addTooltip } from "./bootstrap";
 import { Mode, initModes, isBasicMode } from "./mode";
+import { cutAudio } from "./cuts";
 import { recordingPadControls } from "./recording-pads";
 import { syncEnabled } from "./saves/firebase-config";
 import {
@@ -83,6 +84,7 @@ class WebAudioRecorderController {
   private startRecordingTimeout: number = 0;
   private stopRecordingTimeout: number = 0;
   private stopTimeout: number = 0;
+  private videoGapTimeouts: number[] = [];  // pause and resume the video between the recorded parts
   private autoPlayPending = false; // waiting for the analysis, or the pause after it
   private autoPlayTimeout: number = 0;
   private videoStopPromise: Promise<Blob | null> | null = null;
@@ -424,6 +426,17 @@ class WebAudioRecorderController {
         this.videoStopPromise = this.videoRecorder.stop();
       }
     }, this.clipSettings.stopRecordingDelay);
+    // The audio recorder runs through the gaps, which endRecording() cuts out.
+    this.videoGapTimeouts = [];
+    if (this.clipSettings.videoEnabled) {
+      const { startRecordingDelay, audioCuts } = this.clipSettings;
+      for (const { fromMs, toMs } of audioCuts) {
+        this.videoGapTimeouts.push(
+          window.setTimeout(() => this.videoRecorder.pause(), startRecordingDelay + fromMs),
+          window.setTimeout(() => this.videoRecorder.resume(), startRecordingDelay + toMs),
+        );
+      }
+    }
     this.stopTimeout = window.setTimeout(() => this.endRecording(true), this.clipSettings.stopDelay);
     this.playRecordControls.markRecording();
   }
@@ -440,6 +453,7 @@ class WebAudioRecorderController {
     clearTimeout(this.startRecordingTimeout);
     clearTimeout(this.stopRecordingTimeout);
     clearTimeout(this.stopTimeout);
+    this.videoGapTimeouts.forEach(timeout => clearTimeout(timeout));
     // ensure recorder is stopped, when space bar hit before stop recorder detay
     await this.recorder.stop();
     this.stopMetronomes(natural);
@@ -453,7 +467,8 @@ class WebAudioRecorderController {
 
     this.recording = false;
     this.releaseCamera();
-    const audioBuffer = this.recorder.getAudioBuffer();
+    const recorded = this.recorder.getAudioBuffer();
+    const audioBuffer = recorded && cutAudio(this.audioContext, recorded, this.clipSettings.audioCuts);
     if (audioBuffer) {
       this.stopAddClicks();  // a recording replaces the captured clip
       this.clip = new Clip(this.clipSettings, audioBuffer);

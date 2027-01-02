@@ -51,7 +51,8 @@ export function parseBlockOpts(value: string): BlockOpts {
 
 export abstract class Block implements IBlock {
   readonly id: string;
-  readonly removable: boolean = true;
+  readonly removable: boolean = true;  // has a trash can
+  readonly movable: boolean = true;    // has chevrons
   static readonly type: string = "";
 
   public remove: (block: IBlock) => void;
@@ -124,7 +125,7 @@ export abstract class Block implements IBlock {
       col.innerHTML = opts[`col_${i}` as keyof typeof opts] || "";
     }
 
-    envelope.appendChild(this.rightControls(envelope, opts.gearMenu));
+    envelope.appendChild(this.rightControls(opts.gearMenu));
     this.addHoverColors(envelope);
 
     return block;
@@ -135,7 +136,7 @@ export abstract class Block implements IBlock {
     const controls = document.createElement("div");
     controls.classList.add("col-1", "left-controls");
     controls.style.paddingLeft = "5px";
-    if (!this.removable) return controls;
+    if (!this.movable) return controls;
 
     controls.appendChild(controlIcon("chevron-up", "cornflowerblue", async () => {
       await this.moveUp(this);
@@ -155,7 +156,7 @@ export abstract class Block implements IBlock {
   }
 
   // The gear, if the block has a menu, and the trash can.
-  private rightControls(envelope: HTMLElement, gearMenu?: GearMenu): HTMLElement {
+  private rightControls(gearMenu?: GearMenu): HTMLElement {
     const controls = document.createElement("div");
     controls.classList.add("col-1", "right-controls");
 
@@ -163,13 +164,21 @@ export abstract class Block implements IBlock {
       this.addGearMenu(controls, gearMenu);
     }
     if (this.removable) {
-      controls.appendChild(controlIcon("trash", "red", () => {
-        this.remove(this);
-        envelope.remove();
-        this.deleted.abort();
-      }));
+      controls.appendChild(controlIcon("trash", "red", () => this.trash()));
     }
     return controls;
+  }
+
+  // The trash can was clicked.
+  protected trash(): void {
+    this.remove(this);
+    this.destroy();
+  }
+
+  // Takes the block off the page.
+  destroy(): void {
+    document.getElementById(this.id)?.remove();
+    this.deleted.abort();
   }
 
   private addInfoIcon(title: HTMLElement, info: string): void {

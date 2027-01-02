@@ -44,8 +44,17 @@ export class ClickState {
 
   // The notes that start during the next beat, at a steady tempo.
   getMidiNotesForBeat(beatMs: number): MidiNote[] {
+    return this.notesForBeat(this.midiSequencers, beatMs);
+  }
+
+  // The same notes, without using them up.
+  peekMidiNotesForBeat(beatMs: number): MidiNote[] {
+    return this.notesForBeat(this.midiSequencers.map(s => s.clone()), beatMs);
+  }
+
+  private notesForBeat(sequencers: MidiSequencer[], beatMs: number): MidiNote[] {
     const result: MidiNote[] = [];
-    for (const sequencer of this.midiSequencers) {
+    for (const sequencer of sequencers) {
       result.push(...sequencer.getNotesForPortion(1, 0, beat => beat * beatMs));
     }
     return result;
@@ -58,6 +67,7 @@ export interface Click {
   started: boolean,
   recording: boolean,
   isBeat?: boolean,
+  closing?: boolean,  // the closing downbeat of a recorded part that another part follows
   midiNotes?: MidiNote[],
 }
 

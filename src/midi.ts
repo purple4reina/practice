@@ -124,6 +124,14 @@ export class MidiSequencer {
     this.notes = notes;
   }
 
+  // A sequencer at the same position, which then advances on its own.
+  clone(): MidiSequencer {
+    const copy = new MidiSequencer(this.notes, this.enabled);
+    copy.noteIndex = this.noteIndex;
+    copy.beatsIntoCurrentNote = this.beatsIntoCurrentNote;
+    return copy;
+  }
+
   // Returns MidiNote events that start during the next `beatsToAdvance` beat-units,
   // with offsets from the start of that portion.
   // startBeat: the portion's position on timeAtBeat's scale.

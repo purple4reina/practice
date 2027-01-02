@@ -64,6 +64,7 @@ src/
 ├── recorder.ts              # Audio capture (AudioWorklet + ScriptProcessorNode fallback)
 ├── recording-pads.ts        # Recording prelay / postlay settings
 ├── player.ts                # Audio playback with variable speed
+├── cuts.ts                  # Cuts the gaps between recorded parts out of a take
 ├── clips.ts                 # ClipSettings (timing of a take) and Clip (a take + download)
 ├── metronome.ts             # Click scheduling: recording, playback and endless metronomes
 ├── pitch.ts                 # Shared pitch and level maths (MIDI <-> Hz, note names, RMS)
@@ -176,7 +177,7 @@ There is no central state store. The recorder, video recorder and play/record co
 | `AccelerandoBlock` | `accelerando` | Gradually change tempo |
 | `MidiBlock` | `midi` | Play written notes alongside the clicks |
 
-The first four appear exactly once. The URL types are in saved URLs, so do not change them: old saves would lose those blocks.
+`StartBlock` and `StopBlock` appear exactly once. Start Recording and Stop Recording come in one or more pairs between them, which can be added and deleted but not moved. `recording-pairs.ts` has the rules, and `normalizeConfigs()` repairs a URL that breaks them. Their base class is `RecordingBlock`. The URL types are in saved URLs, so do not change them: old saves would lose those blocks.
 
 To add a block type, add its class to `BLOCK_CLASSES` in `src/blocks/index.ts` and an item to the Add Block menu in `index.html`. List its settings in `settings()`; `Block` uses them for the URL and for a new block that copies them, so the constructor always gets the URL's strings. `clicks.ts` has the shared click generators, `accel-clicks.ts` the timing of an accelerando's clicks, and `html.ts` the shared markup.
 
@@ -187,10 +188,11 @@ To add a block type, add its class to `BLOCK_CLASSES` in `src/blocks/index.ts` a
 - `initialize()` falls back to `ScriptProcessorNode` if the worklet fails to load
 - `stop()` is asynchronous: it waits for audio that is captured but not yet delivered, so the end of the take is not lost
 - Recordings are stereo, up to 20 minutes long. At the limit, `onMaxLength` ends the take and the page says why
+- With several Start / Stop Recording pairs the recorder still runs once, from the first Start Recording to the last Stop Recording. `ClipSettings` works out one list of cuts, which `cuts.ts` takes out of both the audio and the playback clicks, so that they stay aligned. Each part keeps its prelay and postlay. Captured YouTube clips aren't cut
 
 ### Video Recording
 
-`video-recorder.ts` uses `MediaRecorder`. `getSupportedVideoFormat()` picks the first format the browser supports: MP4, then WebM with VP9, then plain WebM. The download gets the matching file extension. Recording is synchronized with audio via `requestVideoFrameCallback` (with `performance.now()` fallback). Turning Video off stops the camera, or if a take is using it, when that take ends.
+`video-recorder.ts` uses `MediaRecorder`. `getSupportedVideoFormat()` picks the first format the browser supports: MP4, then WebM with VP9, then plain WebM. The download gets the matching file extension. Recording is synchronized with audio via `requestVideoFrameCallback` (with `performance.now()` fallback). Turning Video off stops the camera, or if a take is using it, when that take ends. In the gaps between recorded parts it is paused, so the file skips them too.
 
 ### Visualizer
 

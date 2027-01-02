@@ -16,11 +16,14 @@ import StopRecordingBlock from "./stop-recording-block";
 import SubdivisionBlock from "./subdivision-block";
 import { BlockOpts, IBlock, parseBlockOpts } from "./block";
 import { ClickState, Click, enabledNotes } from "./clicks";
+import { BlockConfig, normalizeConfigs, partnersOf, placePair } from "./recording-pairs";
+import { RecordingBlock } from "./recording-block";
 import { sleep } from "../utils";
 
 // BlockManager closes every click list with one synthetic final downbeat. It is
 // always this long, whatever the tempo, and it is audible - so a MIDI note that
-// lands on it sounds for exactly this long, whatever its written value.
+// lands on it sounds for exactly this long, whatever its written value. In playback
+// each earlier recorded part is closed by one too, which lasts until the next part.
 const END_MARKER_MS = 350;
 
 interface BlockClass {
@@ -49,11 +52,15 @@ const BLOCK_CLASSES: BlockClass[] = [
 
 const CLASS_BY_TYPE = new Map(BLOCK_CLASSES.map(BlockType => [BlockType.type, BlockType]));
 
-const ONE_EACH = [StartBlock.type, StartRecordingBlock.type, StopRecordingBlock.type, StopBlock.type];
+const ALWAYS_PRESENT = [StartBlock.type, StartRecordingBlock.type, StopRecordingBlock.type, StopBlock.type];
+
+// The Add Block menu's item for a Start Recording and Stop Recording together.
+const RECORDING_PAIR = "recording";
 
 export default class BlockManager {
   private blocks: IBlock[] = [];
   private initialized = false;
+  private pickedTrash: RecordingBlock | null = null;  // waiting for its partner to be clicked
 
   public onPlaybackChanged: (() => void) | null = null;
   // Fires on any change to the blocks: an input, or a block added, removed or moved.
@@ -83,25 +90,13 @@ export default class BlockManager {
     }).observe(this.blockDiv, { childList: true, subtree: true });
 
     if (QueryParams.has("record")) {
-      const blockConfigs: [string, BlockOpts][] = [];
+      const blockConfigs: BlockConfig[] = [];
       for (const [key, value] of QueryParams.getAll()) {
         if (!CLASS_BY_TYPE.has(key)) continue;
         blockConfigs.push([key, parseBlockOpts(value)]);
       }
-      if (!blockConfigs.some(([key, _]) => key == "start")) {
-        this.newBlock("start");
-      }
-      if (!blockConfigs.some(([key, _]) => key == "record")) {
-        this.newBlock("record");
-      }
-      for (const [key, opts] of blockConfigs) {
-        this.newBlock(key, opts);
-      }
-      if (!blockConfigs.some(([key, _]) => key == "stop")) {
-        this.newBlock("stop");
-      }
-      if (!blockConfigs.some(([key, _]) => key == "done")) {
-        this.newBlock("done");
+      for (const [type, opts] of normalizeConfigs(blockConfigs)) {
+        this.createBlock(type, opts);
       }
     } else {
       this.newBlock("start");
@@ -117,19 +112,74 @@ export default class BlockManager {
     // add button
     this.addButton.addEventListener("click", (e: Event) => {
       const value = (e.target as HTMLButtonElement).value;
-      this.newBlock(value);
+      this.addBlock(value);
     });
 
+    // anything but a recording block's trash can cancels deleting a pair
+    document.addEventListener("click", e => {
+      if (!(e.target as Element).matches?.(".block-record .bi-trash, .block-stop .bi-trash")) this.pickTrash(null);
+    });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") this.pickTrash(null);
+    });
+
+    this.updateTrashCans();
     this.initialized = true;
   }
 
+  // Adds what an item of the Add Block menu stands for.
+  private addBlock(value: string, index=this.blocks.length) {
+    if (value != RECORDING_PAIR) return this.newBlock(value, {}, index);
+    const { index: at, pair } = placePair(this.blocks.map(b => b.type), index);
+    pair.forEach((type, i) => this.createBlock(type, {}, at + i));
+    this.updateTrashCans();
+  }
+
+  // Deleting a pair takes two clicks: one of its blocks, then the other.
+  private onRecordingTrash(block: RecordingBlock) {
+    if (this.blocksOfType(StartRecordingBlock.type).length < 2) return;
+    if (!this.pickedTrash) return this.pickTrash(block);
+    if (this.partnersOfPicked().includes(block)) {
+      for (const b of [this.pickedTrash, block]) {
+        this.removeBlock(b);
+        b.destroy();
+      }
+    }
+    this.pickTrash(null);
+  }
+
+  private pickTrash(block: RecordingBlock | null) {
+    if (block === this.pickedTrash) return;
+    this.pickedTrash = block;
+    this.updateTrashCans();
+  }
+
+  private partnersOfPicked(): IBlock[] {
+    if (!this.pickedTrash) return [];
+    return partnersOf(this.blocks.map(b => b.type), this.blocks.indexOf(this.pickedTrash)).map(i => this.blocks[i]);
+  }
+
+  // The last pair can't be deleted, so it has no trash cans.
+  private updateTrashCans() {
+    const onlyPair = this.blocksOfType(StartRecordingBlock.type).length < 2;
+    const partners = this.partnersOfPicked();
+    for (const block of this.blocks) {
+      if (!(block instanceof RecordingBlock)) continue;
+      block.setTrash(onlyPair ? "hidden" : block === this.pickedTrash ? "picked" : partners.includes(block) ? "partner" : "idle");
+    }
+  }
+
   newBlock(type: string, opts: BlockOpts = {}, index=this.blocks.length) {
-    const BlockType = CLASS_BY_TYPE.get(type);
-    if (!BlockType) return;
-    // Start, Start Recording, Stop Recording and Stop appear once; the first wins.
-    if (ONE_EACH.includes(type) && this.blocks.some(b => b.type == type)) {
+    // The blocks that every setup has can't be added one at a time.
+    if (ALWAYS_PRESENT.includes(type) && this.blocks.some(b => b.type == type)) {
       return;
     }
+    this.createBlock(type, opts, index);
+  }
+
+  private createBlock(type: string, opts: BlockOpts, index=this.blocks.length) {
+    const BlockType = CLASS_BY_TYPE.get(type);
+    if (!BlockType) return;
     // copy a block of the same type then overwrite with given opts
     const block = new BlockType(this.blockDiv, { ...this.getOptsToCopy(type, index), ...opts, index });
     if (this.initialized) {
@@ -139,6 +189,9 @@ export default class BlockManager {
     block.moveUp = this.moveBlockUp.bind(this);
     block.moveDown = this.moveBlockDown.bind(this);
     block.notifyPlaybackChanged = this.notifyPlaybackChanged.bind(this);
+    if (block instanceof RecordingBlock) {
+      block.onTrash = b => this.onRecordingTrash(b);
+    }
     if (block instanceof CustomClicksBlock) {
       block.onToggleAddMode = b => this.onAddClicksToggle?.(b);
     }
@@ -162,7 +215,7 @@ export default class BlockManager {
         point.querySelector("ul")!.addEventListener("click", (e: Event) => {
           const { value } = e.target as HTMLButtonElement;
           const index = this.blocks.indexOf(block);
-          this.newBlock(value, {}, where == "above" ? index : index + 1);
+          this.addBlock(value, where == "above" ? index : index + 1);
         });
         envelope.appendChild(point);
       }
@@ -231,7 +284,7 @@ export default class BlockManager {
     return this.blocks.filter(b => b.type == type);
   }
 
-  // Where `block`'s first click is heard in playback: ms after the first
+  // Where `block`'s first click is heard, with no gaps cut: ms after the first
   // recorded click. Null if the block isn't in the list.
   public blockStartMs(block: IBlock): number | null {
     const state = new ClickState("play");
@@ -244,7 +297,9 @@ export default class BlockManager {
       clicks.push(...b.clickIntervalGen("play", state));
     }
     if (!before) return null;
-    return before.filter(c => c.started && c.recording).reduce((sum, c) => sum + c.delay, 0);
+    const started = before.filter(c => c.started);
+    const first = started.findIndex(c => c.recording);
+    return first < 0 ? 0 : started.slice(first).reduce((sum, c) => sum + c.delay, 0);
   }
 
   private notifyPlaybackChanged(): void {
@@ -252,9 +307,7 @@ export default class BlockManager {
   }
 
   private clickIntervalGen(phase: "record" | "play"): () => Click[] {
-    const clicks: Click[] = [];
     const state = new ClickState(phase);
-    let lastRecording = false;
     // The end marker is a beat like any other, so it takes the next note of any MIDI
     // notation that has one more note than the blocks gave it beats.
     const endMarker = (): Click => ({
@@ -262,39 +315,64 @@ export default class BlockManager {
       level: state.getLevel(),
       started: true,
       recording: false,  // set below, once the last click is known
-      midiNotes: state.getMidiNotesForBeat(END_MARKER_MS),
+      midiNotes: state.peekMidiNotesForBeat(END_MARKER_MS),
     });
-    let marker: Click | null = null;
-    const addClick = (click: Click) => {
-      if (click.started && (phase == "record" || click.recording)) {
-        clicks.push(click);
-        lastRecording = click.recording;
-      }
-    };
+    const started: Click[] = [];
+    // The end marker of each Stop Recording, taken before later blocks change the
+    // state. `index` is how many started clicks come before it.
+    const stops: { index: number, marker: Click }[] = [];
     for (const block of this.blocks) {
       const wasRecording = state.recording;
       for (const click of block.clickIntervalGen(phase, state)) {
-        addClick(click);
+        if (click.started) started.push(click);
       }
-      // Playback ends at Stop Recording, so take its marker before later blocks
-      // change the state.
-      if (phase == "play" && wasRecording && !state.recording) {
-        marker = endMarker();
+      if (wasRecording && !state.recording) {
+        const held = state.accel.clicks.filter(c => c.started).length;
+        stops.push({ index: started.length + held, marker: endMarker() });
       }
     }
     // Without a closing Metronome block, an accelerando has no effect.
-    state.accel.clicks.forEach(addClick);
-    const lastClick = { ...(marker ?? endMarker()), recording: lastRecording };
-    return () => {
-      const [finalNote] = enabledNotes(lastClick.midiNotes ?? []);
-      return [
-        ...clicks.map(click => click.midiNotes ? { ...click, midiNotes: enabledNotes(click.midiNotes) } : click),
-        {
-          ...lastClick,
-          midiNotes: finalNote ? [{ ...finalNote, offsetMs: 0, durationMs: END_MARKER_MS }] : undefined,
-        },
-      ];
-    };
+    started.push(...state.accel.clicks.filter(c => c.started));
+
+    const markerAt = (index: number) => stops.find(stop => stop.index >= index)?.marker;
+    const markers = new Set<Click>();
+    const clicks: Click[] = [];
+    if (phase == "record") {
+      const marker = { ...endMarker(), recording: started[started.length - 1]?.recording ?? false };
+      markers.add(marker);
+      clicks.push(...started, marker);
+    } else {
+      // Playback has only the recorded clicks. An end marker stands in for each gap
+      // between them, and closes the list.
+      let gapMs = 0;
+      let partEnd = 0;  // how many started clicks there are up to the last recorded one
+      started.forEach((click, i) => {
+        if (!click.recording) {
+          gapMs += click.delay;
+          return;
+        }
+        if (clicks.length > 0 && gapMs > 0) {
+          const marker = { ...markerAt(partEnd)!, delay: gapMs, recording: true, closing: true };
+          markers.add(marker);
+          clicks.push(marker);
+        }
+        clicks.push(click);
+        gapMs = 0;
+        partEnd = i + 1;
+      });
+      const marker = { ...(markerAt(partEnd) ?? endMarker()), recording: clicks.length > 0 };
+      markers.add(marker);
+      clicks.push(marker);
+    }
+
+    return () => clicks.map(click => {
+      if (!click.midiNotes) return click;
+      const midiNotes = enabledNotes(click.midiNotes);
+      if (!markers.has(click)) return { ...click, midiNotes };
+      const [note] = midiNotes;
+      const durationMs = click.closing ? Math.min(END_MARKER_MS, click.delay) : END_MARKER_MS;
+      return { ...click, midiNotes: note && [{ ...note, offsetMs: 0, durationMs }] };
+    });
   }
 
   // Tells each Accelerando block the tempos that the Metronome blocks around it set.

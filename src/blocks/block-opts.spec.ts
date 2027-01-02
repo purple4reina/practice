@@ -37,7 +37,8 @@ const urlRewritten = () => new Promise(resolve => setTimeout(resolve, 0));
 
 test("the lists above cover every block in the Add Block menu", () => {
   load(SAVED);
-  const menu = [...document.querySelectorAll<HTMLButtonElement>("#add-block button[value]")].map(b => b.value);
+  const menu = [...document.querySelectorAll<HTMLButtonElement>("#add-block button[value]")].map(b => b.value)
+    .filter(value => value !== "recording");  // adds a pair of blocks, which have no settings
   expect(COPIED.map(([type]) => type).sort()).toEqual(menu.sort());
 });
 

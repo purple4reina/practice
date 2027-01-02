@@ -250,6 +250,11 @@ describe("the click duration", () => {
       .toContain("Click Dur: 1000ms");
   });
 
+  test("ignores the closing click of every recorded part", () => {
+    expect(statsFor([metronomeParam(60), START, RECORD, beatsParam(4), STOP, beatsParam(4), RECORD, beatsParam(4), STOP]))
+      .toContain("Click Dur: 1000ms");
+  });
+
   test("is left out when the take has no clicks", () => {
     const stats = statsFor([metronomeParam(60), START, RECORD, STOP]);
     expect(stats).toContain("Max Vol");

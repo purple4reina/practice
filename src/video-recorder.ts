@@ -106,6 +106,15 @@ export default class VideoRecorderDevice {
     }
   }
 
+  // Leaves out the video from now until resume(). The file has no gap there.
+  pause(): void {
+    if (this.mediaRecorder?.state === "recording") this.mediaRecorder.pause();
+  }
+
+  resume(): void {
+    if (this.mediaRecorder?.state === "paused") this.mediaRecorder.resume();
+  }
+
   stop(): Promise<Blob | null> {
     return new Promise((resolve) => {
       if (!this.mediaRecorder || this.state !== State.RECORDING) {
