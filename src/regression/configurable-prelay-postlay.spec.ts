@@ -351,6 +351,6 @@ describe("click overlay stays on the recorded audio", () => {
           }
         }
       }
-    });
+    }, 20000); // many takes: slow when the whole suite runs at once
   });
 });

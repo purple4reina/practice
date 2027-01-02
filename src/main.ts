@@ -548,7 +548,7 @@ class WebAudioRecorderController {
     const offsetMs = this.silenceOffsetMs() + startMs;
     const startTime = this.player.play(this.clip.audioBuffer, playbackSpeed, () => {
       this.endPlaying(true);
-    }, offsetMs / 1000);
+    }, offsetMs / 1000, this.clip.joinsMs);
 
     this.playbackMetronome.start(startTime, this.clip, playbackSpeed, offsetMs);
 
@@ -560,6 +560,7 @@ class WebAudioRecorderController {
         startTime,
         this.clip.videoOffsetMs + offsetMs,
         this.videoLatencyCompensator.getLatency(),
+        this.clip.joinsMs.map(ms => ms - offsetMs),
       ).catch(err => console.error("Video playback error:", err));
     }
 

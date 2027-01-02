@@ -1,9 +1,9 @@
+import { PART_PAUSE_MS, joinsAfter, pauseStartsMs } from "./part-pauses";
+
 export default class PlayerDevice {
   private audioContext: AudioContext;
-  private sourceNode: AudioBufferSourceNode | null = null;
+  private sourceNodes: AudioBufferSourceNode[] = [];
   private gainNode: GainNode;
-
-  private onEndedCallback: (() => void) | null = null;
 
   constructor(audioContext: AudioContext) {
     this.audioContext = audioContext;
@@ -11,38 +11,44 @@ export default class PlayerDevice {
     this.gainNode.connect(audioContext.destination);
   }
 
-  play(buffer: AudioBuffer, playbackRate: number = 1.0, onEnded?: () => void, offsetSec: number = 0): number {
+  // `joinsMs`: where in the buffer playback pauses between two parts.
+  play(buffer: AudioBuffer, playbackRate: number = 1.0, onEnded?: () => void, offsetSec: number = 0, joinsMs: number[] = []): number {
     this.stop(); // Stop any current playback
 
-    this.sourceNode = this.audioContext.createBufferSource();
-    this.sourceNode.buffer = buffer;
-    this.sourceNode.playbackRate.value = playbackRate;
-    this.sourceNode.connect(this.gainNode);
-
-    this.onEndedCallback = onEnded || null;
-
-    // Only the current source may report its end: a stopped or replaced source
-    // fires onended late, and must not end the playback that replaced it.
-    const source = this.sourceNode;
-    const callback = this.onEndedCallback;
-    source.onended = () => {
-      if (this.sourceNode === source && callback) {
-        callback();
-      }
-    };
-
+    const offset = Math.max(0, offsetSec);
     const startTime = this.audioContext.currentTime;
-    this.sourceNode.start(startTime, Math.max(0, offsetSec));
+    const joins = joinsAfter(joinsMs, offset * 1000).map(ms => ms / 1000);
+    const pauses = pauseStartsMs(joinsMs, offset * 1000, playbackRate);
+
+    // One source for each part, all scheduled now so that the pauses are exact.
+    const starts = [offset, ...joins];
+    this.sourceNodes = starts.map((from, i) => {
+      const source = this.audioContext.createBufferSource();
+      source.buffer = buffer;
+      source.playbackRate.value = playbackRate;
+      source.connect(this.gainNode);
+      const when = i === 0 ? startTime : startTime + (pauses[i - 1] + PART_PAUSE_MS) / 1000;
+      if (i < joins.length) source.start(when, from, joins[i] - from);
+      else source.start(when, from);
+      return source;
+    });
+
+    // Only the current sources may report the end: a stopped or replaced source
+    // fires onended late, and must not end the playback that replaced it.
+    const last = this.sourceNodes[this.sourceNodes.length - 1];
+    last.onended = () => {
+      if (this.sourceNodes.includes(last)) onEnded?.();
+    };
 
     return startTime;
   }
 
   stop(): void {
-    if (this.sourceNode) {
-      this.sourceNode.onended = null;
-      this.sourceNode.stop();
-      this.sourceNode.disconnect();
-      this.sourceNode = null;
+    for (const source of this.sourceNodes) {
+      source.onended = null;
+      source.stop();
+      source.disconnect();
     }
+    this.sourceNodes = [];
   }
 }

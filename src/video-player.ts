@@ -1,3 +1,5 @@
+import { PART_PAUSE_MS, clipMsAt, pauseStartsMs } from "./part-pauses";
+
 const DRIFT_THRESHOLD_SEC = 0.08;
 
 export default class VideoPlayerDevice {
@@ -12,6 +14,8 @@ export default class VideoPlayerDevice {
   private audioStartCtxTime: number = 0;
   private playbackRate: number = 1;
   private mediaTimeOffsetSec: number = 0;
+  private joinsMs: number[] = [];
+  private pauseTimeouts: number[] = [];
 
   constructor() {
     this.videoElement = document.getElementById("video-element") as HTMLVideoElement;
@@ -25,6 +29,7 @@ export default class VideoPlayerDevice {
     else this.videoElement.srcObject = null;
   }
 
+  // `joinsMs`: where playback pauses between two parts, in ms of media after its start.
   async play(
     blob: Blob,
     playbackRate: number,
@@ -32,6 +37,7 @@ export default class VideoPlayerDevice {
     audioStartCtxTime: number,
     videoOffsetMs: number,
     videoLatencyMs: number,
+    joinsMs: number[] = [],
   ): Promise<void> {
     this.stop();
     const generation = ++this.playGeneration;
@@ -39,6 +45,7 @@ export default class VideoPlayerDevice {
     this.audioContext = audioContext;
     this.audioStartCtxTime = audioStartCtxTime;
     this.playbackRate = playbackRate;
+    this.joinsMs = joinsMs;
     this.isPlaying = true;
 
     this.blobUrl = URL.createObjectURL(blob);
@@ -50,6 +57,13 @@ export default class VideoPlayerDevice {
 
     this.mediaTimeOffsetSec = (videoOffsetMs + videoLatencyMs) / 1000;
     this.videoElement.currentTime = Math.max(0, this.mediaTimeOffsetSec);
+
+    for (const ms of pauseStartsMs(joinsMs, 0, playbackRate)) {
+      this.pauseTimeouts.push(
+        window.setTimeout(() => this.videoElement.pause(), ms),
+        window.setTimeout(() => { this.videoElement.play().catch(() => {}); }, ms + PART_PAUSE_MS),
+      );
+    }
 
     try {
       await this.videoElement.play();
@@ -73,7 +87,8 @@ export default class VideoPlayerDevice {
     const callback = (_now: number, metadata: { mediaTime: number }) => {
       if (!this.isPlaying || !this.audioContext) return;
 
-      const expectedMediaTime = this.mediaTimeOffsetSec + (this.audioContext.currentTime - this.audioStartCtxTime) * this.playbackRate;
+      const expectedMediaTime = this.mediaTimeOffsetSec + clipMsAt(
+        this.joinsMs, 0, this.playbackRate, (this.audioContext.currentTime - this.audioStartCtxTime) * 1000) / 1000;
       const drift = metadata.mediaTime - expectedMediaTime;
 
       if (Math.abs(drift) > DRIFT_THRESHOLD_SEC) {
@@ -89,6 +104,8 @@ export default class VideoPlayerDevice {
   }
 
   stop(): void {
+    this.pauseTimeouts.forEach(timeout => clearTimeout(timeout));
+    this.pauseTimeouts = [];
     if (!this.isPlaying && !this.blobUrl) {
       // Already stopped — but still ensure live preview is showing if we have a stream
       this.restoreLivePreview();

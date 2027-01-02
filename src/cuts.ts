@@ -56,11 +56,27 @@ export function cutClicks(clicks: Click[], cuts: Cut[]): Click[] {
         durationMs: moved(noteMs + note.durationMs) - moved(noteMs),
       };
     });
-    elapsed += click.delay;
-    if (click.delay > 0 && delay < 1e-6) continue;
-    result.push({ ...click, delay, midiNotes });
+    const endMs = elapsed + click.delay;
+    const endsPart = cuts.some(({ fromMs, toMs }) => fromMs >= elapsed && toMs <= endMs);
+    elapsed = endMs;
+    if (click.delay > 0 && delay < 1e-6) {
+      if (endsPart && result.length > 0) result[result.length - 1].endsPart = true;
+      continue;
+    }
+    result.push({ ...click, delay, midiNotes, ...(endsPart && { endsPart }) });
   }
   return result;
+}
+
+// Where the parts meet in audio that the cuts were taken out of, in ms. `durationMs` is
+// the length of that audio, which is short of the later parts if the take was stopped early.
+export function findJoins(cuts: Cut[], durationMs: number): number[] {
+  let removedMs = 0;
+  return cuts.map(({ fromMs, toMs }) => {
+    const joinMs = fromMs - removedMs;
+    removedMs += toMs - fromMs;
+    return joinMs;
+  }).filter(ms => ms < durationMs - 1);
 }
 
 // The audio without the cuts, which are in ms from its start. Returns the same buffer

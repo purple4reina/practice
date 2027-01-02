@@ -65,6 +65,7 @@ src/
 ├── recording-pads.ts        # Recording prelay / postlay settings
 ├── player.ts                # Audio playback with variable speed
 ├── cuts.ts                  # Cuts the gaps between recorded parts out of a take
+├── part-pauses.ts           # The pause between recorded parts on playback
 ├── clips.ts                 # ClipSettings (timing of a take) and Clip (a take + download)
 ├── metronome.ts             # Click scheduling: recording, playback and endless metronomes
 ├── pitch.ts                 # Shared pitch and level maths (MIDI <-> Hz, note names, RMS)
@@ -189,6 +190,7 @@ To add a block type, add its class to `BLOCK_CLASSES` in `src/blocks/index.ts` a
 - `stop()` is asynchronous: it waits for audio that is captured but not yet delivered, so the end of the take is not lost
 - Recordings are stereo, up to 20 minutes long. At the limit, `onMaxLength` ends the take and the page says why
 - With several Start / Stop Recording pairs the recorder still runs once, from the first Start Recording to the last Stop Recording. `ClipSettings` works out one list of cuts, which `cuts.ts` takes out of both the audio and the playback clicks, so that they stay aligned. Each part keeps its prelay and postlay. Captured YouTube clips aren't cut
+- Playback pauses for `PART_PAUSE_MS` (200 ms of real time at any speed) at each of `clip.joinsMs`, where two parts meet. The pause isn't in the clip or its download: clip times run on, and `part-pauses.ts` turns them into playback times for the audio (one source per part), the clicks, the video and the playback marker
 
 ### Video Recording
 
@@ -196,7 +198,7 @@ To add a block type, add its class to `BLOCK_CLASSES` in `src/blocks/index.ts` a
 
 ### Visualizer
 
-`Visualizer` (`src/visualizer/index.ts`) draws the finished take, its clicks and the playback marker, and handles dragging, zooming and the time bar. The Type setting chooses a waveform, a spectrogram or nothing.
+`Visualizer` (`src/visualizer/index.ts`) draws the finished take, its clicks and the playback marker, and handles dragging, zooming and the time bar. The Type setting chooses a waveform, a spectrogram or nothing. A take in several parts shows a box for each: it is still one canvas with one time scale, but `timeToX()` and `xToTime()` leave a gap at each join, and the `.part-gap` elements lie over the gaps.
 
 - **Pitch:** `tuner.ts` runs `pitch.worker.ts`, which sends results in batches, so the overlay fills in as they arrive. The Tuner setting draws the intonation line. The Pitch Detection setting colors the notes. The detection itself is in `src/pitch-track.ts`.
 - **Spectrogram:** `spectrogram.worker.ts` computes a constant-Q transform (`spectrogram.ts`), and `spectrogram-view.ts` draws it.

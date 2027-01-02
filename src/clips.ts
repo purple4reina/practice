@@ -1,6 +1,6 @@
 import audioBufferToWav from 'audiobuffer-to-wav';
 import { Click } from "./blocks/clicks";
-import { Cut, cutClicks, findCuts } from "./cuts";
+import { Cut, cutClicks, findCuts, findJoins } from "./cuts";
 
 export const DEFAULT_PRELAY_MS = 100;
 export const DEFAULT_POSTLAY_MS = 350;
@@ -121,6 +121,8 @@ export class Clip {
   // and the visualizer place it. `latency` already holds LATENCY_TUNED_PRELAY_MS
   // of prelay, so only this take's difference from it is added.
   public clickOffsetMs: number;
+  // Where the parts of the recording are joined (ms in the buffer), if it has several.
+  public joinsMs: number[];
 
   // `audioBuffer` must already be without `settings.audioCuts`.
   constructor(settings: ClipSettings, audioBuffer: AudioBuffer) {
@@ -130,6 +132,7 @@ export class Clip {
     this.recordSpeed = settings.recordSpeed;
     this.latency = settings.latency;
     this.clickOffsetMs = settings.latency + settings.recordingPrelay - LATENCY_TUNED_PRELAY_MS;
+    this.joinsMs = findJoins(settings.audioCuts, audioBuffer.duration * 1000);
     this.videoLatencyMs = settings.videoLatencyMs;
     this.scheduledDurationMs = settings.audioCuts.reduce(
       (ms, cut) => ms - (cut.toMs - cut.fromMs),
@@ -142,6 +145,7 @@ export class Clip {
   static fromCapture(settings: ClipSettings, audioBuffer: AudioBuffer): Clip {
     const clip = new Clip(settings, audioBuffer);
     clip.captured = true;
+    clip.joinsMs = [];
     // Its audio isn't cut, so its clicks keep the whole gaps.
     clip.currentPlayClicks = settings.currentPlayClicks;
     clip.playClicks = settings.currentPlayClicks();

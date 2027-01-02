@@ -413,6 +413,39 @@ body.video-expanded:not(.basic-mode) {
   }
 }
 
+/* The gaps that split the waveform into a box for each recorded part. They lie over the
+   canvas, which the visualizer keeps clear there. */
+#part-gaps {
+  position: relative;
+  height: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.part-gap {
+  position: absolute;
+  top: 0;
+  height: 300px;
+  /* Shows the rounded end of the box on each side. */
+  margin: 0 -8px;
+  padding: 0 8px;
+  box-sizing: content-box;
+  overflow: hidden;
+}
+.part-gap::before,
+.part-gap::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 24px;
+  height: 100%;
+  border: 1px solid #dee2e6;
+  border-radius: 8px;
+  /* Hides the square corners, and half of the gap each. */
+  box-shadow: 0 0 0 8px white;
+}
+.part-gap::before { right: calc(100% - 8px); }
+.part-gap::after { left: calc(100% - 8px); }
+
 #click-flash-box {
   position: fixed;
   top: 0;

@@ -1,6 +1,7 @@
 import { Click } from "../blocks/clicks";
 import { Clip } from "../clips";
 import { sharpNoteName } from "../pitch";
+import { clipMsAt } from "../part-pauses";
 import QueryParams from "../query-params";
 import {
   LoudnessAnalyzer,
@@ -32,6 +33,7 @@ const SPECTROGRAM_HOP_MS = 5.8; // ~256 samples at 44.1 kHz
 
 const WIDTH = 800; // canvas pixels; CSS scales the canvas to the page
 const HEIGHT = 300;
+const PART_GAP_PX = 10; // between the boxes of two recorded parts, in CSS pixels
 const BACKGROUND_COLOR = '#f8f9fa';
 const WAVEFORM_COLOR = '#a55dfc';
 const GRID_COLOR = '#babcbf';
@@ -74,7 +76,11 @@ export default class Visualizer {
   private clicks: Click[] = [];
   private recordSpeed: number = 1;
   private latency: number = 0;
+  private joins: number[] = []; // where the recorded parts meet, in ms; each has a gap
+  private gapsCache: { key: string, joins: number[], gaps: { time: number, width: number }[] } | null = null;
+  private gapsDiv = document.getElementById('part-gaps') as HTMLElement;
   private playbackStartTime: number = 0;
+  private playbackStartMs: number = 0; // where in the clip playback started
   private playbackRate: number = 1;
   private isPlaybackActive: boolean = false;
   private animationFrameId: number | null = null;
@@ -489,7 +495,7 @@ export default class Visualizer {
     if (!this.totalDuration) return;
 
     // Calculate the time point at the center of the zoom
-    const centerTime = this.viewStartTime + (centerCanvasX / WIDTH) * this.viewDuration;
+    const centerTime = this.xToTime(centerCanvasX);
 
     // Calculate new view duration with better bounds checking
     let newViewDuration = this.viewDuration * factor;
@@ -535,6 +541,7 @@ export default class Visualizer {
     this.clicks = clip.playClicks;
     this.recordSpeed = clip.recordSpeed;
     this.latency = clip.clickOffsetMs - offsetMs;
+    this.joins = clip.joinsMs.map(ms => ms - offsetMs).filter(ms => ms > 0);
     this.scheduledDurationMs = clip.scheduledDurationMs;
     this.audioBufferDurationMs =
       ((clip.audioBuffer.length - offsetSamples) / clip.audioBuffer.sampleRate) * 1000;
@@ -670,7 +677,8 @@ export default class Visualizer {
 
   // `startMs`: where in the clip playback starts (the time bar's cursor).
   startPlayback(playbackRate: number = 1, startMs: number = 0): void {
-    this.playbackStartTime = Date.now() - startMs / playbackRate;
+    this.playbackStartTime = Date.now();
+    this.playbackStartMs = startMs;
     this.playbackRate = playbackRate;
     this.isPlaybackActive = true;
 
@@ -730,7 +738,7 @@ export default class Visualizer {
   }
 
   private elapsedMs(): number {
-    return (Date.now() - this.playbackStartTime) * this.playbackRate;
+    return clipMsAt(this.joins, this.playbackStartMs, this.playbackRate, Date.now() - this.playbackStartTime);
   }
 
   private clampViewStart(viewStart: number): number {
@@ -766,6 +774,7 @@ export default class Visualizer {
     this.spectrogram = null;
     this.spectrogramImage = null;
     this.clicks = [];
+    this.joins = [];
     this.totalDuration = 0;
     this.isScrollingEnabled = false;
     this.viewStartTime = 0;
@@ -805,6 +814,9 @@ export default class Visualizer {
     if (this.tooltipArmed) {
       this.updateTooltip();
     }
+
+    this.gapsCache = null; // the page may have been resized
+    this.placeGaps();
 
     // Clear canvas
     this.ctx.fillStyle = BACKGROUND_COLOR;
@@ -910,8 +922,52 @@ export default class Visualizer {
     }
   }
 
+  // The gaps in view, with their widths in canvas pixels. One near an edge of the view is
+  // narrower, so that it slides in and out instead of making the rest jump.
+  private viewGaps(): { time: number, width: number }[] {
+    const key = `${this.viewStartTime}|${this.viewDuration}`;
+    if (this.gapsCache?.key !== key || this.gapsCache.joins !== this.joins) {
+      const viewEnd = this.viewStartTime + this.viewDuration;
+      const inView = this.joins.filter(time => time > this.viewStartTime && time < viewEnd);
+      const full = inView.length > 0 ? this.cssToCanvasX(PART_GAP_PX) : 0;
+      const gaps = inView.map(time => {
+        const fromEdge = Math.min(time - this.viewStartTime, viewEnd - time) / this.viewDuration * WIDTH;
+        return { time, width: Math.min(full, fromEdge) };
+      });
+      this.gapsCache = { key, joins: this.joins, gaps };
+    }
+    return this.gapsCache.gaps;
+  }
+
+  // Canvas pixels per ms, outside the gaps.
+  private scale(): number {
+    return (WIDTH - this.viewGaps().reduce((sum, gap) => sum + gap.width, 0)) / this.viewDuration;
+  }
+
+  // A join itself is at the left side of its gap.
   private timeToX(timestamp: number): number {
-    return ((timestamp - this.viewStartTime) / this.viewDuration) * WIDTH;
+    let x = (timestamp - this.viewStartTime) * this.scale();
+    for (const { time, width } of this.viewGaps()) {
+      if (time < timestamp) x += width;
+    }
+    return x;
+  }
+
+  // Lays the gaps over the canvas, which splits it into a box for each part.
+  private placeGaps(): void {
+    const gaps = this.loudnessData.length > 0 ? this.viewGaps() : [];
+    while (this.gapsDiv.children.length < gaps.length) {
+      const gap = document.createElement('div');
+      gap.className = 'part-gap';
+      this.gapsDiv.appendChild(gap);
+    }
+    [...this.gapsDiv.children].forEach((child, i) => {
+      const el = child as HTMLElement;
+      el.hidden = i >= gaps.length;
+      if (el.hidden) return;
+      el.style.left = `${this.timeToX(gaps[i].time) / WIDTH * 100}%`;
+      el.style.width = `${gaps[i].width / WIDTH * 100}%`;
+    });
   }
 
   // Mouse and touch positions are in CSS pixels, but the canvas is drawn
@@ -922,7 +978,15 @@ export default class Visualizer {
   }
 
   private xToTime(canvasX: number): number {
-    return this.viewStartTime + (canvasX / WIDTH) * this.viewDuration;
+    const scale = this.scale();
+    let x = canvasX;
+    for (const { time, width } of this.viewGaps()) {
+      const gapX = (time - this.viewStartTime) * scale;
+      if (x <= gapX) break;
+      if (x < gapX + width) return time;
+      x -= width;
+    }
+    return this.viewStartTime + x / scale;
   }
 
   private static readonly PITCH_BG_LOUDNESS_THRESHOLD = 0.015; // RMS below this = no background color

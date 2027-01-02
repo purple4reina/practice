@@ -4,6 +4,7 @@ import {
   boolSwitchControls,
   slideControls,
 } from "./controls";
+import { PART_PAUSE_MS, addPauses, joinsAfter } from "./part-pauses";
 import { Synth } from "./synth";
 
 interface ClickSound {
@@ -180,7 +181,10 @@ export class PlaybackMetronome extends Metronome {
 
   start(audioStartTime: number, clip: Clip, playbackRate: number, offsetMs: number = 0) {
     const startTime = audioStartTime + (clip.clickOffsetMs - offsetMs) / playbackRate / 1000;
-    super._start(startTime, clip.playClicks.filter(c => c.recording), playbackRate * clip.recordSpeed, playbackRate, audioStartTime - 0.001);
+    const clickRate = playbackRate * clip.recordSpeed;
+    const passed = clip.joinsMs.length - joinsAfter(clip.joinsMs, offsetMs).length;
+    const clicks = addPauses(clip.playClicks.filter(c => c.recording), PART_PAUSE_MS * clickRate, passed);
+    super._start(startTime, clicks, clickRate, playbackRate, audioStartTime - 0.001);
   }
 }
 

@@ -68,6 +68,7 @@ export interface Click {
   recording: boolean,
   isBeat?: boolean,
   closing?: boolean,  // the closing downbeat of a recorded part that another part follows
+  endsPart?: boolean, // the recording is cut before the next click, so playback pauses there
   midiNotes?: MidiNote[],
 }
 
