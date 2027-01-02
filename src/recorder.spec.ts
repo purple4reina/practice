@@ -130,7 +130,7 @@ beforeEach(() => {
   // tests from covering the worklet path at all.
   vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:recorder-worklet");
   Object.defineProperty(navigator, "mediaDevices", {
-    value: { getUserMedia: async () => ({}) },
+    value: { getUserMedia: async () => ({ getTracks: () => [] }) },
     configurable: true,
   });
 });
@@ -169,6 +169,30 @@ describe("recorder worklet", () => {
     processor.process([[chan, chan]], []);
     await turns(2);
     expect(received).toEqual(["audiodata", "audiodata", "audiodata", "stopped"]);
+  });
+});
+
+describe("RecorderDevice, when its microphone is lost", () => {
+  // Registering the worklet's name a second time is an error.
+  it("opens another one without loading the worklet again", async () => {
+    const tracks: any[] = [];
+    (navigator.mediaDevices as any).getUserMedia = async () => {
+      const track = Object.assign(new EventTarget(), { readyState: "live" });
+      tracks.push(track);
+      return { getTracks: () => [track] };
+    };
+    const context = makeContext();
+    const addModule = vi.spyOn(context.audioWorklet, "addModule");
+    const device = new RecorderDevice(context);
+    await device.initialize();
+    expect(device.getMediaStream()).not.toBeNull();
+
+    tracks[0].readyState = "ended";
+    expect(device.getMediaStream()).toBeNull();
+
+    await device.initialize();
+    expect(device.getMediaStream()!.getTracks()).toEqual([tracks[1]]);
+    expect(addModule).toHaveBeenCalledTimes(1);
   });
 });
 

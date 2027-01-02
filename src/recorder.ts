@@ -43,9 +43,12 @@ export const MAX_RECORDING_MINUTES = 20;  // audio is held uncompressed, ~23 MB 
 export default class RecorderDevice {
   // Called when a take reaches the maximum length. The recorder is already stopping by then.
   onMaxLength: () => void = () => {};
+  // Called when the microphone is unplugged or blocked. initialize() opens one again.
+  onMicrophoneLost: () => void = () => {};
 
   private audioContext: AudioContext;
   private stream: MediaStream | null = null;
+  private workletLoaded = false;  // its name can only be registered once
   private sourceNode: MediaStreamAudioSourceNode | null = null;
   private recordingNode: AudioWorkletNode | null = null;
   private state: State = State.UNKNOWN;
@@ -65,8 +68,8 @@ export default class RecorderDevice {
 
   async initialize(): Promise<void> {
     try {
-      // Get user media
-      this.stream = await navigator.mediaDevices.getUserMedia({
+      this.stream = null;
+      const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: false,
           noiseSuppression: false,
@@ -76,12 +79,20 @@ export default class RecorderDevice {
         }
       });
 
+      this.stream = stream;
+      stream.getTracks().forEach(track => track.addEventListener("ended", () => {
+        if (this.stream === stream) this.onMicrophoneLost();
+      }));
+
       // Create source node
       this.sourceNode = this.audioContext.createMediaStreamSource(this.stream);
 
       // Try to register AudioWorklet, fallback to ScriptProcessor
       try {
-        await this.audioContext.audioWorklet.addModule(this.getRecorderWorkletCode());
+        if (!this.workletLoaded) {
+          await this.audioContext.audioWorklet.addModule(this.getRecorderWorkletCode());
+          this.workletLoaded = true;
+        }
         this.recordingNode = new AudioWorkletNode(this.audioContext, "recorder-worklet");
         this.setupWorkletRecording();
       } catch (error) {
@@ -285,8 +296,14 @@ export default class RecorderDevice {
     }
   }
 
+  // Null if there is no microphone, or if it was lost.
   getMediaStream(): MediaStream | null {
-    return this.stream;
+    return this.microphoneLost() ? null : this.stream;
+  }
+
+  // Whether the microphone was opened but has stopped working since.
+  microphoneLost(): boolean {
+    return this.stream?.getTracks().some(track => track.readyState === "ended") ?? false;
   }
 
   async reset(): Promise<void> {

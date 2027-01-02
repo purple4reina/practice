@@ -283,6 +283,81 @@ describe("when the microphone can't be used", () => {
   });
 });
 
+describe("when the microphone is lost after the page loads", () => {
+  let tracks: any[];
+  const message = () => document.getElementById("recording-message")!;
+  const iconShown = (id: string) => document.getElementById(id)!.style.display === "inline-block";
+  const lose = (track: any) => {
+    track.readyState = "ended";
+    track.dispatchEvent(new Event("ended"));
+  };
+
+  beforeEach(() => {
+    tracks = [];
+    getUserMedia.mockImplementation(async () => {
+      const track = Object.assign(new EventTarget(), { readyState: "live", stop() {} });
+      tracks.push(track);
+      return { getTracks: () => [track] };
+    });
+  });
+
+  test("pressing record opens it again, once", async () => {
+    await load("auto-play=false");
+    lose(tracks[0]);
+    expect(message().hidden).toBe(true);
+    for (let take = 0; take < 2; take++) {
+      click("record");
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(iconShown("recording")).toBe(true);
+      click("recording");
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(getUserMedia).toHaveBeenCalledTimes(2);
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(message().hidden).toBe(true);
+  });
+
+  test("pressing record says so if it can't be opened again", async () => {
+    await load("");
+    lose(tracks[0]);
+    getUserMedia.mockRejectedValue(new Error("unplugged"));
+    click("record");
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(message().textContent).toContain("can't use the microphone");
+    expect(iconShown("recording")).toBe(false);
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  test("a take in progress ends with a message, and what was recorded is kept", async () => {
+    await load("auto-play=false");
+    click("record");
+    await vi.advanceTimersByTimeAsync(6000);
+    lose(tracks[0]);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(iconShown("recording")).toBe(false);
+    expect(message().hidden).toBe(false);
+    expect(message().textContent).toContain("microphone");
+    click("play");
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  test("a take that is getting ready doesn't start", async () => {
+    await load("");
+    const { default: Recorder } = await import("./recorder");
+    vi.spyOn(Recorder.prototype, "getAudioBuffer").mockReturnValue(null);  // nothing was recorded
+    const idleTimers = vi.getTimerCount();
+    click("record");
+    await vi.advanceTimersByTimeAsync(50);
+    lose(tracks[0]);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(iconShown("recording")).toBe(false);
+    expect(message().hidden).toBe(false);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(start).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(idleTimers);
+  });
+});
+
 test("Scientific's blocks are the same after a visit to Basic", async () => {
   await load("");
   const blocks = () => document.getElementById("blocks")!.innerHTML;

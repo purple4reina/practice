@@ -132,6 +132,11 @@ class WebAudioRecorderController {
       this.showRecordingMessage(`The recording stopped because it reached the limit of ${MAX_RECORDING_MINUTES} minutes.`);
       void this.stopRecording();
     };
+    this.recorder.onMicrophoneLost = () => {
+      if (!this.recording) return;  // the next recording opens it again
+      this.showRecordingMessage("The recording stopped because the microphone was disconnected or blocked.");
+      void this.stopRecording();
+    };
     this.visualizer.onSeek = ms => this.seek(ms);
     this.visualizer.onAnalysisReady = () => this.tryAutoPlay();
     this.clipSettings = this.getClipSettings();
@@ -198,8 +203,9 @@ class WebAudioRecorderController {
   }
 
   // Whether the microphone can be used. Waits while the browser is still asking
-  // for it, and asks again if it couldn't be opened last time.
+  // for it, and asks again if it couldn't be opened last time or was lost since.
   private openMicrophone(): Promise<boolean> {
+    if (this.recorder.microphoneLost()) this.microphone = null;
     this.microphone ??= this.recorder.initialize().then(() => true, error => {
       console.error("Failed to initialize recorder:", error);
       this.microphone = null;
@@ -403,7 +409,7 @@ class WebAudioRecorderController {
     this.stopMetronomes();
     this.visualizer.clear();
     await sleep(100);
-    if (isBasicMode()) return;  // switched while getting ready
+    if (isBasicMode() || this.recorder.microphoneLost()) return;  // changed while getting ready
 
     this.clipSettings = this.getClipSettings();
 
