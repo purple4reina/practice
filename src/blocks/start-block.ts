@@ -1,7 +1,7 @@
 import { Block } from "./block";
 import { ClickState } from "./clicks";
 
-export default class StartRecordingBlock extends Block {
+export default class StartBlock extends Block {
   readonly removable: boolean = false;
   static readonly type = "start";
 
