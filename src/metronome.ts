@@ -55,7 +55,7 @@ abstract class Metronome {
     if (this.enabled()) {
       // Show flash even if volume all the way down or click is silenced
       if (this.flash()) {
-        const delay = when - this.audioContext.currentTime;
+        const delay = Math.max((when - this.audioContext.currentTime) * 1000, 0);
         setTimeout(() => this.flashBox.hidden = false, delay);
         setTimeout(() => this.flashBox.hidden = true, delay + 50);
       }
