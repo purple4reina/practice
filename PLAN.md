@@ -161,10 +161,9 @@ the earlier decision to sell the app as paid up front. The web app stays free an
   editing a setup that is already over the limit, such as after a refund
 - Nothing else is locked. YouTube capture is not in the iOS build, so it can't be a paid feature
 
-### Decisions still open
-- [ ] Price. Recommended: $9.99. Plain metronomes charge about $3-5 once, the closest matches $8.99, and established
-      slow-down players $14.99
-- [ ] Whether to allow Family Sharing for the purchase. Once turned on, it can't be turned off
+### Price
+- **$9.99**, once. Plain metronomes charge about $3-5, the closest matches $8.99, and established slow-down players $14.99
+- **Family Sharing is on.** It can't be turned off later
 
 ### Step 1: Purchases
 - [ ] Add `@capgo/native-purchases`, pinned to version 8 (8.11.2 at the time of writing). Version 9 needs
@@ -200,7 +199,7 @@ the earlier decision to sell the app as paid up front. The web app stays free an
 - [ ] The 3rd save is allowed and the 4th is not. Default and deleted saves don't count
 - [ ] A setup over the limit still loads, plays and can be edited
 - [ ] Nothing is limited once unlocked, or in the web build
-- [ ] Cancelled, failed, pending, restored, refunded and offline purchases
+- [ ] Cancelled, failed, pending, restored, refunded, family-shared and offline purchases
 - [ ] The built web files in `docs/` contain no purchase code
 
 ### Step 5: App Store Connect
@@ -209,7 +208,8 @@ Needs the paid developer account (Phase 6, Step 0).
 - [ ] Apply to the App Store Small Business Program, which lowers Apple's share to 15%
 - [ ] Set the app's price to Free
 - [ ] Create one **non-consumable** in-app purchase, for example `com.purple4reina.ptp.unlock`. An ID can't be reused
-- [ ] Add its name, description, price, and a screenshot of the unlock screen for App Review
+- [ ] Set its price to $9.99 and turn on Family Sharing
+- [ ] Add its name, description, and a screenshot of the unlock screen for App Review
 
 ### Step 6: Test purchases on a device
 - [ ] In Xcode with a StoreKit configuration file: buy, cancel, Ask to Buy, refund, restore
