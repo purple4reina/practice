@@ -140,6 +140,96 @@ Run the same functional test matrix from Phase 4 again to confirm no regressions
 
 ---
 
+## Phase 5A: Free App with a One-Time Unlock
+
+Decided 2027-01-02. The iOS app is free to download, and one in-app purchase removes its limits. This replaces
+the earlier decision to sell the app as paid up front. The web app stays free and has no limits.
+
+**The offer:** every feature is free. Pay once for unlimited blocks and saves.
+
+| | Free | Unlocked |
+|---|---|---|
+| Blocks in a setup | 8. Adding the 9th opens the unlock screen | Unlimited |
+| Saved setups | 3. Saving the 4th opens the unlock screen | Unlimited |
+| Everything else | Included | Included |
+
+### Rules
+- Start, Start Recording, Stop Recording and Stop don't count as blocks. Every other type counts as one
+- Default doesn't count as a save, and neither do deleted saves. They stay in storage as tombstones
+- Deleting a block or a save frees its place
+- The limits only stop adding. They never delete anything, and never block loading, playing, recording or
+  editing a setup that is already over the limit, such as after a refund
+- Nothing else is locked. YouTube capture is not in the iOS build, so it can't be a paid feature
+
+### Decisions still open
+- [ ] Price. Recommended: $9.99. Plain metronomes charge about $3-5 once, the closest matches $8.99, and established
+      slow-down players $14.99
+- [ ] Whether to allow Family Sharing for the purchase. Once turned on, it can't be turned off
+
+### Step 1: Purchases
+- [ ] Add `@capgo/native-purchases`, pinned to version 8 (8.11.2 at the time of writing). Version 9 needs
+      Capacitor 9, and this project is on 8. It uses StoreKit 2 directly, so there is no server, account or
+      outside payment service. Then run `npx cap sync ios`
+- [ ] Add a purchases module in `src/` with: is it unlocked, get the price, buy, restore, and a callback for when
+      the state changes
+- [ ] Load the plugin only under `--mode ios`, so the web build doesn't contain it. On the web, always report unlocked
+- [ ] Ask StoreKit for the purchase each time the app starts, and treat a refunded one as not bought. Remember the last
+      known answer on the device, so a paying user who is offline is never shown the limits
+- [ ] Handle a cancelled purchase (no message), a failed one, a pending one such as Ask to Buy (unlock when it is
+      approved later), and the store being unreachable
+
+### Step 2: Limits
+- [ ] Blocks: check in both places the user can add one in `src/blocks/index.ts`, the Add Block menu and the + icons
+      between blocks. Don't check inside `newBlock()`, which also builds the setup when the page loads
+- [ ] Saves: check when New is tapped in `src/saves/saves.ts`, before the user types a name. Count the saves that
+      are not deleted
+- [ ] Keep both limits as constants in one place
+
+### Step 3: Unlock screen
+- [ ] A dialog that says which limit was reached, what the unlock gives, that it is a single payment and not a
+      subscription, and the price from the App Store in the user's currency. Never hardcode the price
+- [ ] Buttons: Unlock, Restore Purchase, Not Now
+- [ ] After a purchase, finish what the user was doing: add the block, or open the save name field
+- [ ] In the menu, for iOS only: an Unlock button, and Restore Purchase. Apple requires a way to restore. Show that it is
+      unlocked once bought
+- [ ] Don't interrupt a recording or playback
+
+### Step 4: Automated tests
+- [ ] The 8th block is added and the 9th is not, from the Add Block menu and from the + icons. The four fixed blocks
+      don't count
+- [ ] The 3rd save is allowed and the 4th is not. Default and deleted saves don't count
+- [ ] A setup over the limit still loads, plays and can be edited
+- [ ] Nothing is limited once unlocked, or in the web build
+- [ ] Cancelled, failed, pending, restored, refunded and offline purchases
+- [ ] The built web files in `docs/` contain no purchase code
+
+### Step 5: App Store Connect
+Needs the paid developer account (Phase 6, Step 0).
+- [ ] Accept the Paid Apps Agreement, and add bank and tax details. In-app purchases need these even though the app is free
+- [ ] Apply to the App Store Small Business Program, which lowers Apple's share to 15%
+- [ ] Set the app's price to Free
+- [ ] Create one **non-consumable** in-app purchase, for example `com.purple4reina.ptp.unlock`. An ID can't be reused
+- [ ] Add its name, description, price, and a screenshot of the unlock screen for App Review
+
+### Step 6: Test purchases on a device
+- [ ] In Xcode with a StoreKit configuration file: buy, cancel, Ask to Buy, refund, restore
+- [ ] In TestFlight, where purchases are free: buy, force-quit, reopen in airplane mode, then delete the app, reinstall it
+      and restore
+
+### Step 7: Listing, privacy and docs
+- [x] `.superpowers/app-store/listing.md`: the description, App Privacy and age rating answers, and notes for App Review
+      cover the free limits and the unlock
+- [ ] Check the listing against the finished unlock screen and menu
+- [ ] `public/privacy.html`: say that Apple handles payment and the app never sees payment details
+- [ ] `public/support.html`: how to restore a purchase, and how to ask Apple for a refund
+- [ ] `FEATURES.md`: the free limits and the unlock. `CLAUDE.md`: purchases are iOS only, under Layer C
+- [ ] Retake any screenshot that the new menu buttons change
+
+### At submission
+Submit the in-app purchase **together with** version 1.0. Apple requires the first one to go in with a new app version.
+
+---
+
 ## Phase 6: App Store Setup & Submission Materials
 **Estimated effort: 1 week**
 **This is when the $99 Apple Developer Program enrollment happens.**
@@ -153,6 +243,7 @@ Run the same functional test matrix from Phase 4 again to confirm no regressions
 - [ ] Create app record at appstoreconnect.apple.com
 - [ ] Set Bundle ID, app name, SKU, primary category: **Music**, secondary: **Education**
 - [ ] Age rating: **4+**
+- [ ] Price: **Free**, with the in-app purchase from Phase 5A, Step 5
 
 ### Required Metadata
 - **App Name (≤30 chars):** "Practice to Perfection" (23 chars — fits)
@@ -192,7 +283,7 @@ Capture in Xcode Simulator (File → Take Screenshot). Annotate with feature cal
 - Test the exact build that will be submitted
 
 ### App Review Notes to Include
-"Core features (recording, metronome, playback, pitch detection) work without internet. Microphone permission is required. Video recording is optional. No login is required to use the app."
+"Core features (recording, metronome, playback, pitch detection) work without internet. Microphone permission is required. Video recording is optional. No login is required to use the app. Every feature is free; one in-app purchase removes the limits of 8 blocks and 3 saved setups. To see it, add blocks until the 9th."
 
 ### App Review Compliance Risks
 - **Guideline 4.2 (thin wrapper):** Mitigated by genuine functionality (audio recording, pitch detection, visual waveform) — emphasize this in review notes
@@ -231,15 +322,19 @@ Capture in Xcode Simulator (File → Take Screenshot). Annotate with feature cal
 [UI]   10. Audit mobile layout at 390px, implement responsive CSS fixes
 [UI]   11. Re-run functional test matrix to confirm no regressions
 
+[IAP]  11a. Build the limits, unlock screen and purchases (Phase 5A, Steps 1-4)
+
 [$$]   12. Enroll in Apple Developer Program ($99/year) → wait for approval (1-2 days)
+[IAP]  12a. Paid Apps Agreement, bank and tax details, create the in-app purchase (Phase 5A, Step 5)
+[IAP]  12b. Test purchases on a device (Phase 5A, Step 6)
 
 [ASSETS] 13. Write privacy policy and host it          ← do these while waiting for enrollment
-[ASSETS] 14. Write App Store metadata (name, subtitle, description, keywords)
+[ASSETS] 14. Write App Store metadata (name, subtitle, description, keywords), including what is free and what is paid
 [ASSETS] 15. Capture and annotate screenshots (showing the polished mobile UI)
 
 [SUBMIT] 16. Archive and upload build from Xcode (requires paid account)
-[SUBMIT] 17. TestFlight beta test on real device
-[SUBMIT] 18. Submit for App Store Review
+[SUBMIT] 17. TestFlight beta test on real device, including buying and restoring
+[SUBMIT] 18. Submit the app and the in-app purchase together for App Store Review
 
 [WAIT]   19. Wait for review (24-72 hours typical)
 [ITERATE] 20. Post-launch: iterate on keywords and screenshots based on search performance
@@ -256,17 +351,19 @@ Capture in Xcode Simulator (File → Take Screenshot). Annotate with feature cal
 | CocoaPods | Free | iOS dependency manager (used by Capacitor) |
 | `@capacitor/core`, `@capacitor/cli`, `@capacitor/ios` | Free npm packages | iOS wrapping |
 | `@capacitor/assets` | Free npm package | Icon/splash generation |
+| `@capgo/native-purchases` (version 8) | Free npm package | In-app purchase |
 | Figma (free tier) | Free | Screenshot annotation, icon design |
 | Privacy policy host | Free | GitHub Pages static page |
 | Physical iPhone | Already owned | Real device testing (required for audio) |
 
 ---
 
-## Estimated Total Timeline: 5-7 weeks
+## Estimated Total Timeline: 5-7 weeks, plus Phase 5A
 - Phase 1 (setup): 1-2 days
 - Phase 2 (code fixes): 1-2 days
 - Phase 3 (Capacitor): 2-3 days
 - Phase 4 (functional testing): 3-5 days
 - Phase 5 (mobile UI): 1-2 weeks
+- Phase 5A (one-time unlock): not estimated yet
 - Phase 6 (submission): 5-7 days (including review wait)
 - Phase 7 (ASO): 2-3 days
