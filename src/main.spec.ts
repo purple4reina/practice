@@ -173,6 +173,32 @@ test("Scientific's blocks are the same after a visit to Basic", async () => {
   expect(blocks()).toBe(before);
 });
 
+// At 0% a take's delays would be infinite, which browsers run at once.
+describe("Recording Speed never goes below 1%", () => {
+  const slider = () => document.getElementById("rec-speed") as HTMLInputElement;
+  const savedSpeed = () => new URLSearchParams(window.location.search).get("rec-speed");
+
+  test("from the URL", async () => {
+    await load("rec-speed=0");
+    expect(savedSpeed()).toBe("1");
+    expect(slider().value).toBe("1");
+  });
+
+  test("with the − button", async () => {
+    await load("rec-speed=1");
+    click("rec-speed-minus");
+    expect(savedSpeed()).toBe("1");
+    expect(slider().value).toBe("1");
+  });
+
+  test("while dragging the slider", async () => {
+    await load("rec-speed=50");
+    slider().value = "0";
+    slider().dispatchEvent(new Event("input"));
+    expect(document.getElementById("rec-speed-label")!.innerText).toBe("Recording Speed (1%):");
+  });
+});
+
 describe("auto-play after a recording", () => {
   let workers: any[];
 
