@@ -227,22 +227,28 @@ export default class BlockManager {
   }
 
   async moveBlockUp(block: IBlock) {
-    const index = this.blocks.indexOf(block);
-    if (index > 0) {
+    if (this.blocks.indexOf(block) > 0) {
       block.highlight();
       await sleep(100);
-      this.blocks.splice(index, 1);
-      this.blocks.splice(index - 1, 0, block);
+      // The block may have been moved or deleted during the wait.
+      const index = this.blocks.indexOf(block);
+      if (index > 0) {
+        this.blocks.splice(index, 1);
+        this.blocks.splice(index - 1, 0, block);
+      }
     }
   }
 
   async moveBlockDown(block: IBlock) {
-    const index = this.blocks.indexOf(block);
-    if (index > -1) {
+    if (this.blocks.indexOf(block) > -1) {
       block.highlight();
       await sleep(100);
-      this.blocks.splice(index, 1);
-      this.blocks.splice(index + 1, 0, block);
+      // The block may have been moved or deleted during the wait.
+      const index = this.blocks.indexOf(block);
+      if (index > -1) {
+        this.blocks.splice(index, 1);
+        this.blocks.splice(index + 1, 0, block);
+      }
     }
   }
 

@@ -168,3 +168,41 @@ describe("inserting with a +", () => {
     for (const menu of menus) expect(values(menu)).toEqual(all);
   });
 });
+
+// A move waits 100 ms before it changes the list, so the list can change meanwhile.
+describe("clicking again before a move finishes", () => {
+  const blockEls = () => [...document.querySelectorAll<HTMLElement>("#blocks > .block-element")];
+  const click = (el: HTMLElement, icon: string) => el.querySelector<HTMLElement>(`.bi-${icon}`)!.click();
+  const moved = () => new Promise(resolve => setTimeout(resolve, 150));
+  const listIds = (manager: BlockManager) => (manager as any).blocks.map((b: { id: string }) => b.id);
+
+  // Clicks the icons on the blocks at the given positions, all at once. Then checks
+  // that the page and the list both hold the original blocks in the expected order.
+  async function check(clicks: [number, string][], expected: number[]) {
+    const manager = load([START, metronomeParam(60), RECORD, beatsParam(2), pauseParam(750), STOP, DONE]);
+    const els = blockEls();
+    for (const [i, icon] of clicks) click(els[i], icon);
+    await moved();
+    const ids = expected.map(i => els[i].id);
+    expect(blockEls().map(el => el.id), "page").toEqual(ids);
+    expect(listIds(manager), "list").toEqual(ids);
+  }
+
+  test("up twice moves the block two places", () =>
+    check([[4, "chevron-up"], [4, "chevron-up"]], [0, 1, 4, 2, 3, 5, 6]));
+
+  test("up twice from second place stops at the top", () =>
+    check([[1, "chevron-up"], [1, "chevron-up"]], [1, 0, 2, 3, 4, 5, 6]));
+
+  test("down twice moves the block two places", () =>
+    check([[1, "chevron-down"], [1, "chevron-down"]], [0, 2, 3, 1, 4, 5, 6]));
+
+  test("down three times from third-to-last place stops at the bottom", () =>
+    check([[4, "chevron-down"], [4, "chevron-down"], [4, "chevron-down"]], [0, 1, 2, 3, 5, 6, 4]));
+
+  test("up on two different blocks moves both", () =>
+    check([[3, "chevron-up"], [4, "chevron-up"]], [0, 1, 3, 4, 2, 5, 6]));
+
+  test.each(["chevron-up", "chevron-down"])("%s then delete removes only that block", (icon) =>
+    check([[3, icon], [3, "trash"]], [0, 1, 2, 4, 5, 6]));
+});
