@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { PART_PAUSE_MS, addPauses, clipMsAt, joinsAfter, pauseProgress, pauseStartsMs } from "./part-pauses";
+import { PART_PAUSE_MS, addPauses, clipMsAt, joinsAfter, pauseStartsMs } from "./part-pauses";
 import { PlaybackMetronome } from "./metronome";
 import { Click } from "./blocks/clicks";
 import PlayerDevice from "./player";
@@ -24,11 +24,6 @@ test("pauses start when playback gets to each join, and last as long at any spee
 test.each([[0, 0], [1000, 500], [2000, 1000], [2100, 1000], [2200, 1000], [2400, 1100], [6200, 3000], [6300, 3000], [6600, 3100]])(
   "after %i ms at half speed, playback is at %i ms", (played, at) => {
     expect(clipMsAt([1000, 3000], 0, 0.5, played)).toBeCloseTo(at, 6);
-  });
-
-test.each([[1999, 0], [2000, 0], [2050, 0.25], [2150, 0.75], [2201, 0], [6250, 0.25], [9000, 0]])(
-  "after %i ms at half speed, playback is %d of the way through a pause", (played, progress) => {
-    expect(pauseProgress([1000, 3000], 0, 0.5, played)).toBeCloseTo(progress, 6);
   });
 
 describe("addPauses", () => {

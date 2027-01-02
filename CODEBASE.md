@@ -198,7 +198,7 @@ To add a block type, add its class to `BLOCK_CLASSES` in `src/blocks/index.ts` a
 
 ### Visualizer
 
-`Visualizer` (`src/visualizer/index.ts`) draws the finished take, its clicks and the playback marker, and handles dragging, zooming and the time bar. The Type setting chooses a waveform, a spectrogram or nothing. A take in several parts shows a box for each: it is still one canvas with one time scale, but `timeToX()` and `xToTime()` leave a gap at each join, and the `.part-gap` elements lie over the gaps. `#gap-line` shows the red line there, which crosses the gap during the pause.
+`Visualizer` (`src/visualizer/index.ts`) draws the finished take, its clicks and the playback marker, and handles dragging, zooming and the time bar. The Type setting chooses a waveform, a spectrogram or nothing. A take in several parts shows a box for each: it is still one canvas with one time scale. That scale is the timeline, which has the pauses in it (`toTimeline()` and `toClip()` convert), so the gaps are as wide as the pauses are long, and the red line and the dot move at one speed throughout. The pauses last as long at any playback speed, so the gaps change with it. The `.part-gap` elements lie over the gaps, and `#gap-line` shows the red line over them.
 
 - **Pitch:** `tuner.ts` runs `pitch.worker.ts`, which sends results in batches, so the overlay fills in as they arrive. The Tuner setting draws the intonation line. The Pitch Detection setting colors the notes. The detection itself is in `src/pitch-track.ts`.
 - **Spectrogram:** `spectrogram.worker.ts` computes a constant-Q transform (`spectrogram.ts`), and `spectrogram-view.ts` draws it.

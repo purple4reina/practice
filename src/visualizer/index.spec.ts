@@ -377,7 +377,8 @@ describe("playback cursor (time bar)", () => {
     const visualizer = setup();
     const cb = vi.fn();
     visualizer.onSeek = cb;
-    expect((visualizer as any).timeBar.onSeek).toBe(cb);
+    (visualizer as any).timeBar.onSeek(1234);
+    expect(cb).toHaveBeenCalledWith(1234);
   });
 });
 
@@ -579,12 +580,28 @@ describe("background analysis", () => {
 });
 
 describe("a recording in several parts", () => {
-  const show = (joinsMs: number[], durationMs = 9000, offsetMs = 0) => {
+  const show = (joinsMs: number[], durationMs = 9000, offsetMs = 0, speed = 1) => {
     const visualizer = newVisualizer() as any;
+    visualizer.setPlaybackRate(speed);
     visualizer.drawVisualization(fakeClip({ audioBuffer: silentBuffer(durationMs), scheduledDurationMs: durationMs, joinsMs }), offsetMs);
     return visualizer;
   };
   const gaps = () => [...document.querySelectorAll<HTMLElement>("#part-gaps .part-gap")].filter(el => !el.hidden);
+  const gapLine = () => document.getElementById("gap-line") as HTMLElement;
+  const dot = () => parseFloat((document.querySelector(".time-bar-dot") as HTMLElement).style.left);
+  const gapWidth = (v: any, join: number) => v.timeToX(join) - v.timeToX(join - 0.01);
+
+  const withFakeClock = (run: () => void) => {
+    vi.useFakeTimers();
+    vi.stubGlobal("requestAnimationFrame", () => 1);
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    try {
+      run();
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  };
 
   test("has a gap between its boxes at each join, and one time bar", () => {
     show([3000, 6000]);
@@ -592,102 +609,136 @@ describe("a recording in several parts", () => {
     expect(document.querySelectorAll(".time-bar")).toHaveLength(1);
   });
 
-  test("in one part has no gaps, and is drawn as before", () => {
-    const visualizer = show([]);
+  test("in one part has no gaps, and is drawn as before at any speed", () => {
+    const visualizer = show([], 9000, 0, 0.5);
     expect(gaps()).toHaveLength(0);
     expect(visualizer.timeToX(4500)).toBe(400);
   });
 
-  test("keeps the audio on both sides of a gap in view", () => {
-    const v = show([3000, 6000]);
+  test.each([1, 0.5, 2])("has gaps as wide as the pause at speed %d, and all the audio in view", (speed) => {
+    const v = show([3000, 6000], 9000, 0, speed);
+    const pauseMs = 200 * speed;
     expect(v.timeToX(0)).toBe(0);
     expect(v.timeToX(9000)).toBeCloseTo(800, 6);
-    const gap = v.timeToX(3000.001) - v.timeToX(3000);
-    expect(gap).toBeGreaterThan(5);
-    expect(parseFloat(gaps()[0].style.left)).toBeCloseTo(v.timeToX(3000) / 8, 4);
-    expect(parseFloat(gaps()[0].style.width)).toBeCloseTo(gap / 8, 2);
+    for (const join of [3000, 6000]) {
+      expect(gapWidth(v, join)).toBeCloseTo(pauseMs / (9000 + 2 * pauseMs) * 800, 2);
+    }
   });
 
   test("finds the time under the cursor in every box, and the join in a gap", () => {
     const v = show([3000, 6000]);
     for (const ms of [0, 1500, 3000, 4500, 6000, 8999]) expect(v.xToTime(v.timeToX(ms))).toBeCloseTo(ms, 6);
-    expect(v.xToTime(v.timeToX(3000) + 5)).toBe(3000);
+    expect(v.xToTime(v.timeToX(3000) - 5)).toBe(3000);
   });
 
-  test("shows only the gaps in view, which slide in and out without a jump", () => {
+  test("shows only the gaps in view", () => {
     const v = show([3000, 30000], 60000);  // long enough to scroll
     expect(gaps()).toHaveLength(1);
-    let last = v.timeToX(9000);
-    for (v.viewStartTime = 0; v.viewStartTime < 4000; v.viewStartTime += 5) {
-      const x = v.timeToX(9000);
-      expect(Math.abs(x - last)).toBeLessThan(2);
-      last = x;
-    }
+    v.viewStartTime = 4000;
     v.draw();
     expect(gaps()).toHaveLength(0);
   });
 
   test("moves its joins when silence is trimmed from the start", () => {
-    const v = show([3000, 6000], 9000, 1000);
-    expect(v.timeToX(2000.001) - v.timeToX(2000)).toBeGreaterThan(5);
+    expect(gapWidth(show([3000, 6000], 9000, 1000), 2000)).toBeGreaterThan(5);
     show([3000], 9000, 3500);
     expect(gaps()).toHaveLength(0);
   });
 
-  test("loses its gaps when it is cleared", () => {
-    show([3000]).clear();
-    expect(gaps()).toHaveLength(0);
-  });
-
-  test("holds the cursor at a join during the pause", () => {
-    vi.useFakeTimers();
-    vi.stubGlobal("requestAnimationFrame", () => 1);
-    vi.stubGlobal("cancelAnimationFrame", () => {});
-    try {
-      const v = show([3000]);
-      v.startPlayback(0.5, 2000);
-      const after = (ms: number) => { vi.advanceTimersByTime(ms); return v.cursorMs(); };
-      expect(after(1000)).toBe(2500);
-      expect(after(1100)).toBe(3000);
-      expect(after(300)).toBeCloseTo(3100, 6);
-    } finally {
-      vi.useRealTimers();
-      vi.unstubAllGlobals();
-    }
-  });
-
-  const gapLine = () => document.getElementById("gap-line") as HTMLElement;
-  const lineX = () => parseFloat(gapLine().style.left) * 8;
-
-  test("the red line crosses a gap at a steady speed during the pause", () => {
-    vi.useFakeTimers();
-    vi.stubGlobal("requestAnimationFrame", () => 1);
-    vi.stubGlobal("cancelAnimationFrame", () => {});
-    try {
-      const v = show([3000]);
-      const left = v.timeToX(3000);
-      const width = v.timeToX(3000.001) - left;
-      v.startPlayback(0.5, 2000);
-      expect(gapLine().hidden).toBe(true);
-      const after = (ms: number) => { vi.advanceTimersByTime(ms); v.draw(); return lineX(); };
-      for (const [ms, fraction] of [[2000, 0], [50, 0.25], [50, 0.5], [50, 0.75], [49, 0.995]]) {
-        expect(after(ms)).toBeCloseTo(left + width * fraction, 1);
-        expect(gapLine().hidden).toBe(false);
-      }
-      after(200);
-      expect(gapLine().hidden).toBe(true);
-    } finally {
-      vi.useRealTimers();
-      vi.unstubAllGlobals();
-    }
-  });
-
-  test("the red line shows whole when it is stopped at a join, until the take is cleared", () => {
+  test("loses its gaps and red line when it is cleared", () => {
     const v = show([3000]);
     v.setCursorMs(3000);
     expect(gapLine().hidden).toBe(false);
-    expect(lineX()).toBeCloseTo(v.timeToX(3000), 2);
     v.clear();
+    expect(gaps()).toHaveLength(0);
     expect(gapLine().hidden).toBe(true);
+  });
+
+  test.each([1, 0.5])("the red line and the dot never stop or change speed: playback at %d", (speed) => {
+    withFakeClock(() => {
+      const v = show([3000, 6000], 9000, 0, speed);
+      const line = vi.spyOn(v, "drawPositionLine");
+      v.startPlayback(speed, 0);
+      const playMs = 9000 / speed + 400;
+      for (let ms = 100; ms < playMs; ms += 100) {
+        vi.advanceTimersByTime(100);
+        v.draw();
+        expect(line.mock.lastCall![0]).toBeCloseTo(ms / playMs * 800, 6);
+        expect(dot()).toBeCloseTo(ms / playMs * 100, 6);
+      }
+    });
+  });
+
+  test("the red line shows over the gap while it crosses it", () => {
+    withFakeClock(() => {
+      const v = show([3000]);
+      v.startPlayback(1, 2000);
+      const hiddenAfter = (ms: number) => { vi.advanceTimersByTime(ms); v.draw(); return gapLine().hidden; };
+      expect([hiddenAfter(500), hiddenAfter(600), hiddenAfter(400)]).toEqual([true, false, true]);
+    });
+  });
+
+  test("stopped in a pause, the dot stays there and Play starts the next part", () => {
+    withFakeClock(() => {
+      const v = show([3000]);
+      v.startPlayback(1, 2000);
+      vi.advanceTimersByTime(1100);
+      v.stopPlayback();
+      expect(dot()).toBeCloseTo(3100 / 9200 * 100, 6);
+      expect(v.playStartMs()).toBe(3000);
+      v.startPlayback(1, 3000);  // its pause is over
+      expect(v.cursorMs()).toBe(3000);
+      vi.advanceTimersByTime(100);
+      expect(v.cursorMs()).toBeCloseTo(3100, 6);
+    });
+  });
+
+  test("the end of the track is the end of the recording", () => {
+    const v = show([3000, 6000]);
+    v.setCursorMs(9000);
+    expect(dot()).toBeCloseTo(100, 6);
+    expect(v.playStartMs()).toBe(0);
+    expect(v.durationMs()).toBeCloseTo(9000, 6);
+  });
+
+  test("a seek into a gap goes to the start of the next part", () => {
+    const v = show([3000, 6000]);
+    const onSeek = vi.fn();
+    v.onSeek = onSeek;
+    for (const position of [1000, 3100, 3700, 9400]) v.timeBar.onSeek(position);
+    expect(onSeek.mock.calls.flat()).toEqual([1000, 3000, 3500, 9000]);
+  });
+
+  test("a new speed changes the gaps, and keeps the cursor and the view", () => {
+    const v = show([3000, 6000]);
+    v.setCursorMs(4500);
+    const before = gapWidth(v, 3000);
+    v.setPlaybackRate(0.5);
+    expect(gapWidth(v, 3000)).toBeLessThan(before * 0.6);
+    expect(v.cursorMs()).toBeCloseTo(4500, 6);
+    expect(v.timeToX(9000)).toBeCloseTo(800, 6);
+  });
+
+  test("a speed chosen during playback waits until playback stops", () => {
+    withFakeClock(() => {
+      const v = show([3000]);
+      v.startPlayback(1, 0);
+      const before = gapWidth(v, 3000);
+      v.setPlaybackRate(0.5);
+      expect(gapWidth(v, 3000)).toBe(before);
+      vi.advanceTimersByTime(1000);
+      expect(v.cursorMs()).toBe(1000);
+      v.stopPlayback();
+      expect(gapWidth(v, 3000)).toBeLessThan(before * 0.6);
+      expect(v.cursorMs()).toBeCloseTo(1000, 6);
+    });
+  });
+
+  test("zoomed all the way out stays that way in a take with more parts", () => {
+    const v = show([]);
+    v.zoom(0.5, 400);
+    v.zoom(4, 400);
+    v.drawVisualization(fakeClip({ audioBuffer: silentBuffer(9000), scheduledDurationMs: 9000, joinsMs: [3000, 6000] }), 0);
+    expect(v.isScrollingEnabled).toBe(false);
   });
 });

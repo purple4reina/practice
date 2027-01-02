@@ -1,7 +1,7 @@
 import { Click } from "../blocks/clicks";
 import { Clip } from "../clips";
 import { sharpNoteName } from "../pitch";
-import { clipMsAt, pauseProgress } from "../part-pauses";
+import { PART_PAUSE_MS } from "../part-pauses";
 import QueryParams from "../query-params";
 import {
   LoudnessAnalyzer,
@@ -33,8 +33,9 @@ const SPECTROGRAM_HOP_MS = 5.8; // ~256 samples at 44.1 kHz
 
 const WIDTH = 800; // canvas pixels; CSS scales the canvas to the page
 const HEIGHT = 300;
-const PART_GAP_PX = 10; // between the boxes of two recorded parts, in CSS pixels
+const MIN_GAP_PX = 6; // so that boxes stay apart when the pause between them is too short to see, in CSS pixels
 const POSITION_LINE_WIDTH = 2;
+const SAME_MS = 0.001; // closer than this is the same time, after rounding
 const BACKGROUND_COLOR = '#f8f9fa';
 const WAVEFORM_COLOR = '#a55dfc';
 const GRID_COLOR = '#babcbf';
@@ -77,13 +78,13 @@ export default class Visualizer {
   private clicks: Click[] = [];
   private recordSpeed: number = 1;
   private latency: number = 0;
-  private joins: number[] = []; // where the recorded parts meet, in ms; each has a gap
-  private gapsCache: { key: string, joins: number[], gaps: { time: number, width: number }[] } | null = null;
+  private joins: number[] = []; // where the recorded parts meet, in clip ms
   private gapsDiv = document.getElementById('part-gaps') as HTMLElement;
   private gapLine = document.getElementById('gap-line') as HTMLElement;
   private playbackStartTime: number = 0;
-  private playbackStartMs: number = 0; // where in the clip playback started
+  private playbackStartMs: number = 0; // where on the timeline playback started
   private playbackRate: number = 1;
+  private nextPlaybackRate: number | null = null; // chosen during playback, for after it
   private isPlaybackActive: boolean = false;
   private animationFrameId: number | null = null;
 
@@ -94,7 +95,8 @@ export default class Visualizer {
     4: '#000000',  // black
   }
 
-  // Viewport/scrolling properties
+  // Viewport/scrolling properties. These are times on the timeline, which also has the
+  // pauses between the recorded parts: see toTimeline().
   private isScrollingEnabled: boolean = false;
   private viewStartTime: number = 0; // Start time of current viewport in ms
   private viewDuration: number = VIEWPORT_MS; // Duration of viewport in ms
@@ -149,7 +151,7 @@ export default class Visualizer {
     this.setupTooltip();
     // While stopped, the waveform's view and red line follow the dot as it moves.
     this.timeBar.onInput = (ms) => {
-      if (!this.isPlaybackActive) this.setCursorMs(ms);
+      if (!this.isPlaybackActive) this.setCursor(ms);
     };
     this.setupTypeSelect();
   }
@@ -497,7 +499,7 @@ export default class Visualizer {
     if (!this.totalDuration) return;
 
     // Calculate the time point at the center of the zoom
-    const centerTime = this.xToTime(centerCanvasX);
+    const centerTime = this.viewStartTime + (centerCanvasX / WIDTH) * this.viewDuration;
 
     // Calculate new view duration with better bounds checking
     let newViewDuration = this.viewDuration * factor;
@@ -513,7 +515,7 @@ export default class Visualizer {
     const centerRatio = centerCanvasX / WIDTH;
     this.viewDuration = newViewDuration;
     this.viewStartTime = this.clampViewStart(centerTime - (newViewDuration * centerRatio));
-    const denominator = this.scheduledDurationMs > 0 ? this.scheduledDurationMs : this.totalDuration;
+    const denominator = this.scheduledDurationMs > 0 ? this.scheduledDurationMs + this.pausesMs() : this.totalDuration;
     if (denominator > 0) {
       this.savedZoomFraction = this.viewDuration / denominator;
     }
@@ -651,7 +653,7 @@ export default class Visualizer {
     this.totalDuration = Math.max(
       this.loudnessData[this.loudnessData.length - 1].timestamp,
       this.audioBufferDurationMs,
-    );
+    ) + this.pausesMs();
     this.timeBar.setDuration(this.totalDuration);
 
     // Always reset to beginning
@@ -665,7 +667,7 @@ export default class Visualizer {
     } else {
       // A saved zoom fraction applies regardless of clip length, so it sticks
       // across recordings even when a take is shorter than SCROLL_THRESHOLD_MS.
-      const desiredViewDuration = this.savedZoomFraction * this.scheduledDurationMs;
+      const desiredViewDuration = this.savedZoomFraction * (this.scheduledDurationMs + this.pausesMs());
       const clampedDuration = Math.max(
         MIN_ZOOM_MS,
         Math.min(MAX_ZOOM_MS, desiredViewDuration)
@@ -679,9 +681,10 @@ export default class Visualizer {
 
   // `startMs`: where in the clip playback starts (the time bar's cursor).
   startPlayback(playbackRate: number = 1, startMs: number = 0): void {
+    this.isPlaybackActive = false;
+    this.setPlaybackRate(playbackRate);
     this.playbackStartTime = Date.now();
-    this.playbackStartMs = startMs;
-    this.playbackRate = playbackRate;
+    this.playbackStartMs = this.toTimeline(startMs);
     this.isPlaybackActive = true;
 
     // Reset any drag state when starting playback
@@ -689,7 +692,7 @@ export default class Visualizer {
 
     // Show the start point, where the marker would sit if playback had scrolled there.
     if (this.isScrollingEnabled) {
-      this.viewStartTime = this.clampViewStart(startMs - this.viewDuration * this.playbackMarkerPosition);
+      this.viewStartTime = this.clampViewStart(this.playbackStartMs - this.viewDuration * this.playbackMarkerPosition);
     }
 
     this.animatePlayback();
@@ -706,19 +709,79 @@ export default class Visualizer {
       cancelAnimationFrame(this.animationFrameId);
       this.animationFrameId = null;
     }
+    if (this.nextPlaybackRate !== null) this.setPlaybackRate(this.nextPlaybackRate);
     this.updateCursor(); // Update cursor when playback stops
     this.draw(); // Redraw without playback line
   }
 
+  // The speed of the next playback. The pauses between the parts last as long at any
+  // speed, so at a lower speed they are shorter next to the audio.
+  setPlaybackRate(rate: number): void {
+    if (this.isPlaybackActive) {
+      this.nextPlaybackRate = rate;
+      return;
+    }
+    this.nextPlaybackRate = null;
+    if (rate === this.playbackRate) return;
+
+    const cursor = this.timeBar.getPosition();
+    const atEnd = cursor >= this.totalDuration;
+    const cursorMs = this.toClip(cursor);
+    const viewStartMs = this.toClip(this.viewStartTime);
+    const durationMs = this.totalDuration - this.pausesMs();
+    this.playbackRate = rate;
+    if (this.joins.length === 0) return;
+
+    this.totalDuration = durationMs + this.pausesMs();
+    this.viewDuration = this.isScrollingEnabled ? Math.min(this.viewDuration, this.totalDuration) : this.totalDuration;
+    this.isScrollingEnabled = this.viewDuration < this.totalDuration;
+    this.viewStartTime = this.clampViewStart(this.toTimeline(viewStartMs));
+    this.timeBar.setDuration(this.totalDuration);
+    this.timeBar.setPosition(atEnd ? this.totalDuration : this.toTimeline(cursorMs));
+    this.updateCursor();
+    this.draw();
+  }
+
+  // How long the pause between two parts is on the timeline.
+  private pauseMs(): number {
+    return PART_PAUSE_MS * this.playbackRate;
+  }
+
+  private pausesMs(): number {
+    return this.joins.length * this.pauseMs();
+  }
+
+  // The timeline is the clip with a pause at each join, so everything on it moves at one
+  // speed during playback. A join itself is at the end of its pause, where its part starts.
+  private toTimeline(clipMs: number): number {
+    let passed = 0;
+    while (passed < this.joins.length && clipMs > this.joins[passed] - SAME_MS) passed++;
+    return clipMs + passed * this.pauseMs();
+  }
+
+  private toClip(timelineMs: number): number {
+    const pauseMs = this.pauseMs();
+    for (let i = 0; i < this.joins.length; i++) {
+      const pauseStart = this.joins[i] + i * pauseMs;
+      if (timelineMs <= pauseStart) return timelineMs - i * pauseMs;
+      if (timelineMs < pauseStart + pauseMs) return this.joins[i];
+    }
+    return timelineMs - this.pausesMs();
+  }
+
   // The cursor, in ms after the clip's start (the silence offset).
   cursorMs(): number {
-    return this.isPlaybackActive
+    return this.toClip(this.isPlaybackActive
       ? Math.max(0, Math.min(this.totalDuration, this.elapsedMs()))
-      : this.timeBar.getPosition();
+      : this.timeBar.getPosition());
   }
 
   setCursorMs(ms: number): void {
-    this.timeBar.setPosition(ms);
+    this.setCursor(this.toTimeline(ms));
+  }
+
+  private setCursor(timelineMs: number): void {
+    this.timeBar.setPosition(timelineMs);
     if (!this.isPlaybackActive) {
       this.scrollToShow(this.timeBar.getPosition());
       this.draw();
@@ -726,21 +789,21 @@ export default class Visualizer {
   }
 
   durationMs(): number {
-    return this.totalDuration;
+    return this.toClip(this.totalDuration);
   }
 
   // Where Play starts: the cursor, or the beginning once the cursor is at the end.
   playStartMs(): number {
     const cursor = this.cursorMs();
-    return cursor >= this.totalDuration ? 0 : cursor;
+    return cursor >= this.durationMs() - SAME_MS ? 0 : cursor;
   }
 
   set onSeek(handler: ((ms: number) => void) | null) {
-    this.timeBar.onSeek = handler;
+    this.timeBar.onSeek = handler && (ms => handler(this.toClip(ms)));
   }
 
   private elapsedMs(): number {
-    return clipMsAt(this.joins, this.playbackStartMs, this.playbackRate, Date.now() - this.playbackStartTime);
+    return this.playbackStartMs + (Date.now() - this.playbackStartTime) * this.playbackRate;
   }
 
   private clampViewStart(viewStart: number): number {
@@ -755,8 +818,7 @@ export default class Visualizer {
     }
   }
 
-  // Each recorded click with its absolute time, in the same coordinate space as
-  // viewStartTime/viewDuration.
+  // Each recorded click with its time in the clip.
   private *recordedClicks(): Generator<{ click: Click, time: number }> {
     let time = this.latency;
     for (const click of this.clicks) {
@@ -817,7 +879,6 @@ export default class Visualizer {
       this.updateTooltip();
     }
 
-    this.gapsCache = null; // the page may have been resized
     this.placeGaps();
 
     // Clear canvas
@@ -865,7 +926,7 @@ export default class Visualizer {
     } else {
       const cursor = this.timeBar.getPosition();
       if (cursor > 0 && cursor < this.totalDuration) {
-        this.drawPositionLine(this.timeToX(cursor));
+        this.drawPositionLine(this.timelineToX(cursor));
       }
     }
   }
@@ -913,10 +974,10 @@ export default class Visualizer {
 
       // Draw time markers every second
       const secondInterval = 1000; // 1 second in ms
-      const startSecond = Math.floor(this.viewStartTime / secondInterval) * secondInterval;
+      const startSecond = Math.floor(this.toClip(this.viewStartTime) / secondInterval) * secondInterval;
 
-      for (let time = startSecond; time <= this.viewStartTime + this.viewDuration; time += secondInterval) {
-        if (time >= this.viewStartTime && time <= this.viewStartTime + this.viewDuration) {
+      for (let time = startSecond; time <= this.toClip(this.viewStartTime + this.viewDuration); time += secondInterval) {
+        if (this.inView(time)) {
           const x = this.timeToX(time);
           this.drawVerticalLine(x);
         }
@@ -924,40 +985,33 @@ export default class Visualizer {
     }
   }
 
-  // The gaps in view, with their widths in canvas pixels. One near an edge of the view is
-  // narrower, so that it slides in and out instead of making the rest jump.
-  private viewGaps(): { time: number, width: number }[] {
-    const key = `${this.viewStartTime}|${this.viewDuration}`;
-    if (this.gapsCache?.key !== key || this.gapsCache.joins !== this.joins) {
-      const viewEnd = this.viewStartTime + this.viewDuration;
-      const inView = this.joins.filter(time => time > this.viewStartTime && time < viewEnd);
-      const full = inView.length > 0 ? this.cssToCanvasX(PART_GAP_PX) : 0;
-      const gaps = inView.map(time => {
-        const fromEdge = Math.min(time - this.viewStartTime, viewEnd - time) / this.viewDuration * WIDTH;
-        return { time, width: Math.min(full, fromEdge) };
-      });
-      this.gapsCache = { key, joins: this.joins, gaps };
-    }
-    return this.gapsCache.gaps;
+  private timelineToX(timelineMs: number): number {
+    return ((timelineMs - this.viewStartTime) / this.viewDuration) * WIDTH;
   }
 
-  // Canvas pixels per ms, outside the gaps.
-  private scale(): number {
-    return (WIDTH - this.viewGaps().reduce((sum, gap) => sum + gap.width, 0)) / this.viewDuration;
+  private timeToX(clipMs: number): number {
+    return this.timelineToX(this.toTimeline(clipMs));
   }
 
-  // A join itself is at the left side of its gap.
-  private timeToX(timestamp: number): number {
-    let x = (timestamp - this.viewStartTime) * this.scale();
-    for (const { time, width } of this.viewGaps()) {
-      if (time < timestamp) x += width;
-    }
-    return x;
+  private inView(clipMs: number): boolean {
+    const time = this.toTimeline(clipMs);
+    return time >= this.viewStartTime && time <= this.viewStartTime + this.viewDuration;
+  }
+
+  // The gaps in view, as canvas x ranges. Each is as wide as its pause is long.
+  private viewGaps(): { left: number, right: number }[] {
+    if (this.totalDuration === 0) return [];
+    const widen = Math.max(0, this.cssToCanvasX(MIN_GAP_PX) - this.pauseMs() / this.viewDuration * WIDTH) / 2;
+    return this.joins.map((join, i) => {
+      const start = this.timelineToX(join + i * this.pauseMs());
+      const end = this.timelineToX(join + (i + 1) * this.pauseMs());
+      return { left: start - widen, right: end + widen };
+    }).filter(({ left, right }) => right > 0 && left < WIDTH);
   }
 
   // Lays the gaps over the canvas, which splits it into a box for each part.
   private placeGaps(): void {
-    const gaps = this.loudnessData.length > 0 ? this.viewGaps() : [];
+    const gaps = this.viewGaps();
     this.gapLine.hidden = true; // until the position line is drawn
     const elements = this.gapsDiv.getElementsByClassName('part-gap');
     while (elements.length < gaps.length) {
@@ -969,8 +1023,8 @@ export default class Visualizer {
       const el = child as HTMLElement;
       el.hidden = i >= gaps.length;
       if (el.hidden) return;
-      el.style.left = `${this.timeToX(gaps[i].time) / WIDTH * 100}%`;
-      el.style.width = `${gaps[i].width / WIDTH * 100}%`;
+      el.style.left = `${gaps[i].left / WIDTH * 100}%`;
+      el.style.width = `${(gaps[i].right - gaps[i].left) / WIDTH * 100}%`;
     });
   }
 
@@ -982,15 +1036,7 @@ export default class Visualizer {
   }
 
   private xToTime(canvasX: number): number {
-    const scale = this.scale();
-    let x = canvasX;
-    for (const { time, width } of this.viewGaps()) {
-      const gapX = (time - this.viewStartTime) * scale;
-      if (x <= gapX) break;
-      if (x < gapX + width) return time;
-      x -= width;
-    }
-    return this.viewStartTime + x / scale;
+    return this.toClip(this.viewStartTime + (canvasX / WIDTH) * this.viewDuration);
   }
 
   private static readonly PITCH_BG_LOUDNESS_THRESHOLD = 0.015; // RMS below this = no background color
@@ -1026,7 +1072,7 @@ export default class Visualizer {
   private drawSpectrogram(): void {
     const result = this.spectrogram?.result;
     if (!this.spectrogram || !result) return;
-    const key = `${this.viewStartTime}|${this.viewDuration}|${result.frames}`;
+    const key = `${this.viewStartTime}|${this.viewDuration}|${this.playbackRate}|${result.frames}`;
     if (this.spectrogramImage?.key !== key) {
       const { loBin, hiBin } = this.spectrogram;
       const image = renderSpectrogram(result, loBin, hiBin, WIDTH, HEIGHT, x => this.xToTime(x));
@@ -1047,10 +1093,7 @@ export default class Visualizer {
   }
 
   private drawPitchBackground(data: LoudnessData[]): void {
-    const visibleData = data.filter(point =>
-      point.timestamp >= this.viewStartTime &&
-      point.timestamp <= this.viewStartTime + this.viewDuration
-    );
+    const visibleData = data.filter(point => this.inView(point.timestamp));
     if (visibleData.length < 2) return;
 
     const colors = this.getWaveformColors(visibleData);
@@ -1102,10 +1145,7 @@ export default class Visualizer {
     if (data.length < 2) return;
 
     // Filter data to only include points in the current viewport
-    const visibleData = data.filter(point =>
-      point.timestamp >= this.viewStartTime &&
-      point.timestamp <= this.viewStartTime + this.viewDuration
-    );
+    const visibleData = data.filter(point => this.inView(point.timestamp));
 
     if (visibleData.length === 0) return;
 
@@ -1172,12 +1212,12 @@ export default class Visualizer {
     // Draw beats within the viewport
     for (const { click, time } of this.recordedClicks()) {
       // Stop if we've gone past the end of the visible viewport
-      if (time > this.viewStartTime + this.viewDuration) {
+      if (this.toTimeline(time) > this.viewStartTime + this.viewDuration) {
         return;
       }
 
       // Only draw if within the visible viewport
-      if (time >= this.viewStartTime) {
+      if (this.inView(time)) {
         const x = this.timeToX(time);
 
         // Only draw if within canvas bounds and has a level
@@ -1203,7 +1243,7 @@ export default class Visualizer {
     let pathStarted = false;
 
     this.intonationData.points.forEach(point => {
-      if (point && currentTime >= this.viewStartTime && currentTime <= this.viewStartTime + this.viewDuration) {
+      if (point && this.inView(currentTime)) {
         const x = this.timeToX(currentTime);
         const y = y0 - (point.cents * HEIGHT / 100);
 
@@ -1261,13 +1301,7 @@ export default class Visualizer {
 
     // While scrolling, updateViewport() has just put the view where this lands on
     // the fixed marker position, so there's no need to special-case it.
-    // During a pause, the line crosses the gap instead of waiting at its left side.
-    const progress = pauseProgress(
-      this.joins, this.playbackStartMs, this.playbackRate, Date.now() - this.playbackStartTime);
-    const gap = progress > 0
-      ? this.viewGaps().find(({ time }) => Math.abs(time - elapsedTime) < 0.001)
-      : undefined;
-    this.drawPositionLine(this.timeToX(elapsedTime) + (gap ? gap.width * progress : 0));
+    this.drawPositionLine(this.timelineToX(elapsedTime));
   }
 
   private drawPositionLine(x: number): void {
@@ -1276,10 +1310,8 @@ export default class Visualizer {
     this.drawVerticalLine(x);
 
     // The gaps lie over the canvas, so in and right beside one an element shows the line.
-    const nearGap = this.viewGaps().some(({ time, width }) => {
-      const gapX = this.timeToX(time);
-      return x >= gapX - POSITION_LINE_WIDTH && x <= gapX + width + POSITION_LINE_WIDTH;
-    });
+    const nearGap = this.viewGaps().some(({ left, right }) =>
+      x >= left - POSITION_LINE_WIDTH && x <= right + POSITION_LINE_WIDTH);
     this.gapLine.hidden = !nearGap;
     if (nearGap) {
       this.gapLine.style.left = `${x / WIDTH * 100}%`;

@@ -1,6 +1,13 @@
 import QueryParams from "../query-params";
 import { isBasicMode } from "../mode";
 
+interface FractionOptions {
+  initNum: number;
+  initDen: number;
+  arrowKeys?: boolean;
+  onChange?: (value: number) => void;  // not called for the initial value
+}
+
 class FractionControls {
   private numerator: number = 1;
   private denominator: number = 4;
@@ -8,13 +15,14 @@ class FractionControls {
   private denomName: string;
 
   private _value: number = this.numerator / this.denominator;
+  private onChange?: (value: number) => void;
 
   private numerValueInput: HTMLInputElement | null = null;
   private denomValueInput: HTMLInputElement | null = null;
   private minusButtom: HTMLButtonElement | null = null;
   private plusButton: HTMLButtonElement | null = null;
 
-  constructor(name: string, opts: { initNum: number, initDen: number, arrowKeys?: boolean}) {
+  constructor(name: string, opts: FractionOptions) {
     this.numerator = opts.initNum;
     this.denominator = opts.initDen;
     this.numerName = `${name}-numer`;
@@ -52,6 +60,7 @@ class FractionControls {
     }
 
     this.updateValueInput();
+    this.onChange = opts.onChange;
   }
 
   public value(): number {
@@ -69,6 +78,7 @@ class FractionControls {
 
     QueryParams.set(this.numerName, this.numerator.toString());
     QueryParams.set(this.denomName, this.denominator.toString());
+    this.onChange?.(this._value);
   }
 
   private setNumerator(event: Event): void {
@@ -116,7 +126,7 @@ class FractionControls {
   }
 }
 
-export default function fractionControls(name: string, opts: { initNum: number, initDen: number, arrowKeys?: boolean }): () => number {
+export default function fractionControls(name: string, opts: FractionOptions): () => number {
   const c = new FractionControls(name, opts);
   return c.value.bind(c);
 }

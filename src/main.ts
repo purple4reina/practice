@@ -107,7 +107,9 @@ class WebAudioRecorderController {
     valueSuffix: "%",
     label: "Recording Speed",
   });
-  private playbackSpeed = fractionControls("playback", { initNum: 1, initDen: 4, arrowKeys: true });
+  private playbackSpeed = fractionControls("playback", {
+    initNum: 1, initDen: 4, arrowKeys: true, onChange: speed => this.visualizer.setPlaybackRate(speed),
+  });
   private playRecordControls = new PlayRecordControls();
   private autoPlay = boolSwitchControls("auto-play", { initial: true });
   private skipSilence = boolSwitchControls("skip-silence", { initial: false });
@@ -132,6 +134,7 @@ class WebAudioRecorderController {
       this.showRecordingMessage("The recording stopped because the microphone was disconnected or blocked.");
       void this.stopRecording();
     };
+    this.visualizer.setPlaybackRate(this.playbackSpeed());
     this.visualizer.onSeek = ms => this.seek(ms);
     this.visualizer.onAnalysisReady = () => this.tryAutoPlay();
     this.clipSettings = this.getClipSettings();

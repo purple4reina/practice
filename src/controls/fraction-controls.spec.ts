@@ -30,4 +30,12 @@ describe("fractionControls", () => {
     expect((document.getElementById("playback-numer") as HTMLInputElement).value).toBe(wantNumer);
     expect((document.getElementById("playback-denom") as HTMLInputElement).value).toBe(wantDenom);
   });
+
+  test("reports each new value, but not the one it loads", () => {
+    const seen: number[] = [];
+    fractionControls("playback", { initNum: 1, initDen: 4, onChange: value => seen.push(value) });
+    expect(seen).toEqual([]);
+    document.getElementById("playback-plus")!.click();
+    expect(seen).toEqual([1 / 3]);
+  });
 });

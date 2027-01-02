@@ -414,11 +414,14 @@ body.video-expanded:not(.basic-mode) {
 }
 
 /* The gaps that split the waveform into a box for each recorded part. They lie over the
-   canvas, which the visualizer keeps clear there. */
+   canvas, as wide as the pauses are long. */
 #part-gaps {
   position: relative;
-  height: 0;
-  margin: 0 1px; /* the canvas's border */
+  height: 300px;
+  /* 1px sides match the canvas border, as for the time bar. A gap at the edge covers
+     that border too. */
+  margin: 0 1px -300px;
+  clip-path: inset(0 -1px);
   z-index: 1;
   pointer-events: none;
 }
@@ -427,6 +430,7 @@ body.video-expanded:not(.basic-mode) {
   position: absolute;
   top: 1px;
   height: 298px;
+  margin: 0;
   background-color: #ff0000;
   transform: translateX(-50%);
   z-index: 1;
@@ -435,10 +439,11 @@ body.video-expanded:not(.basic-mode) {
   position: absolute;
   top: 0;
   height: 300px;
-  /* Shows the rounded end of the box on each side. */
+  /* Room for the rounded end of the box on each side. */
   margin: 0 -8px;
   padding: 0 8px;
   box-sizing: content-box;
+  background: white content-box;
   overflow: hidden;
 }
 .part-gap::before,
@@ -450,8 +455,7 @@ body.video-expanded:not(.basic-mode) {
   height: 100%;
   border: 1px solid #dee2e6;
   border-radius: 8px;
-  /* Hides the square corners, and half of the gap each. */
-  box-shadow: 0 0 0 8px white;
+  box-shadow: 0 0 0 4px white; /* hides the square corners */
 }
 .part-gap::before { right: calc(100% - 8px); }
 .part-gap::after { left: calc(100% - 8px); }
