@@ -48,7 +48,6 @@ describe.each(SIX_BEATS)("%s", (_name, block) => {
 
   test("holds its clicks for an open accelerando", () => {
     const setup = [metronomeParam(60), PATTERN_123, accelerandoParam("linear"), block];
-    expect(clicks(...setup)).toEqual([]);
     const result = clicks(...setup, metronomeParam(120));
     expect(result.map(c => c.level)).toEqual([1, 2, 3, 1, 2, 3]);
     expect(result[5].delay).toBeLessThan(result[0].delay);

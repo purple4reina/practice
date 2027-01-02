@@ -33,6 +33,9 @@ export default class AccelerandoBlock extends Block {
   }
 
   *clickIntervalGen(phase: "record" | "play", state: ClickState) {
+    // An accelerando that is still open has no closing Metronome block, so its
+    // clicks stay at the steady tempo.
+    yield* state.accel.clicks;
     state.accel.start(this.kind());
   }
 

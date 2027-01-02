@@ -1,5 +1,5 @@
 import { Block } from "./block";
-import { ClickState } from "./clicks";
+import { ClickState, emitClick } from "./clicks";
 import { plusMinusHtml } from "./html";
 import { plusMinusControls } from "../controls";
 
@@ -26,12 +26,12 @@ export default class PauseBlock extends Block {
   }
 
   *clickIntervalGen(phase: "record" | "play", state: ClickState) {
-    yield {
+    yield* emitClick(state, {
       delay: this.pause(),
       level: 0,
       started: state.started,
       recording: state.recording,
-    };
+    });
   }
 
   getOpts(): any {

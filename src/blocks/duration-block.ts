@@ -1,5 +1,5 @@
 import { Block } from "./block";
-import { ClickState, beatClicks } from "./clicks";
+import { ClickState, beatClicks, emitClick } from "./clicks";
 import { plusMinusHtml } from "./html";
 import { plusMinusControls } from "../controls";
 
@@ -32,12 +32,12 @@ export default class DurationBlock extends Block {
       // into account when calculating number of beats.
       yield* beatClicks(state, this.seconds() / 60 * bpm);
     } else {
-      yield {
+      yield* emitClick(state, {
         delay: this.seconds() * 1000,
         level: 0,
         started,
         recording,
-      };
+      });
     }
   }
 

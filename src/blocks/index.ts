@@ -229,14 +229,16 @@ export default class BlockManager {
   // recorded click. Null if the block isn't in the list.
   public blockStartMs(block: IBlock): number | null {
     const state = new ClickState("play");
-    let elapsed = 0;
+    const clicks: Click[] = [];
+    let before: Click[] | null = null;
     for (const b of this.blocks) {
-      if (b === block) return elapsed;
-      for (const click of b.clickIntervalGen("play", state)) {
-        if (click.started && click.recording) elapsed += click.delay;
-      }
+      // Clicks held by an open accelerando come before the block too. Go on to the
+      // end of the list, so that a later Metronome block sets their final lengths.
+      if (b === block) before = [...clicks, ...state.accel.clicks];
+      clicks.push(...b.clickIntervalGen("play", state));
     }
-    return null;
+    if (!before) return null;
+    return before.filter(c => c.started && c.recording).reduce((sum, c) => sum + c.delay, 0);
   }
 
   private notifyPlaybackChanged(): void {
@@ -255,27 +257,31 @@ export default class BlockManager {
         delay: END_MARKER_MS,
         level: state.getLevel(),
         started: true,
-        recording: lastRecording,
+        recording: false,  // set below, once the last click is known
         midiNotes: finalNote ? [{ ...finalNote, offsetMs: 0, durationMs: END_MARKER_MS }] : undefined,
       };
     };
     let marker: Click | null = null;
+    const addClick = (click: Click) => {
+      if (click.started && (phase == "record" || click.recording)) {
+        clicks.push(click);
+        lastRecording = click.recording;
+      }
+    };
     for (const block of this.blocks) {
       const wasRecording = state.recording;
       for (const click of block.clickIntervalGen(phase, state)) {
-        if (!click.started) continue;
-        if (phase == "record" || click.recording) {
-          clicks.push(click);
-          lastRecording = click.recording;
-        }
+        addClick(click);
       }
       // Playback ends at Stop Recording, so take its marker before later blocks
-      // change the state. An open accelerando still has recorded clicks to come.
-      if (phase == "play" && wasRecording && !state.recording && !state.accel.enabled) {
+      // change the state.
+      if (phase == "play" && wasRecording && !state.recording) {
         marker = endMarker();
       }
     }
-    clicks.push(marker ?? endMarker());
+    // Without a closing Metronome block, an accelerando has no effect.
+    state.accel.clicks.forEach(addClick);
+    clicks.push({ ...(marker ?? endMarker()), recording: lastRecording });
     return clicks;
   }
 

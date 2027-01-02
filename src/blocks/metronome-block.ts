@@ -43,46 +43,41 @@ export default class MetronomeBlock extends Block {
 
   *clickIntervalGen(phase: "record" | "play", state: ClickState) {
     if (state.accel.enabled) {
-      const timeFn = accelFunctions[state.accel.kind as keyof typeof accelFunctions];
+      const { kind, clicks } = state.accel;
+      const timeFn = accelFunctions[kind as keyof typeof accelFunctions];
       if (!timeFn) {
-        throw new Error(`${state.accel.kind} accelerando kind not found`);
+        throw new Error(`${kind} accelerando kind not found`);
       }
 
-      const finalTempo = this.bpm() / 60 / 1000;  // beats per ms
       const initialTempo = state.bpm / 60 / 1000;  // beats per ms
-      const totalBeats = state.accel.clicks.reduce((sum, click) => sum + click.delay, 0) * initialTempo;
+      const finalTempo = this.bpm() / 60 / 1000;  // beats per ms
+      // Without a starting tempo there is no curve, so the clicks keep their lengths.
+      if (initialTempo > 0) {
+        const totalBeats = clicks.reduce((sum, click) => sum + click.delay * initialTempo, 0);
+        // The curves are only valid up to the last beat. After it, such as for a
+        // MIDI note that is still held, the tempo stays at the final tempo.
+        const timeAtBeat = (beat: number): number => {
+          if (beat <= 0) return 0;
+          const thisClick = Math.min(beat, totalBeats);
+          return timeFn({ thisClick, totalClicks: totalBeats, initialTempo, finalTempo })
+            + (beat - thisClick) / finalTempo;
+        };
 
-      // Pass 1: compute adjusted delays for all accel clicks
-      let prevTime = 0;
-      let accumulatedBeats = 0;
-      for (const click of state.accel.clicks) {
-        accumulatedBeats += click.delay * initialTempo;
-        const thisTime = timeFn({ thisClick: accumulatedBeats, totalClicks: totalBeats, initialTempo, finalTempo });
-        if (thisTime) {
-          click.delay = thisTime - prevTime;
-          prevTime = thisTime;
+        // Move each click and its MIDI notes from the steady tempo to the curve.
+        let beat = 0;
+        for (const click of clicks) {
+          const clickMs = timeAtBeat(beat);
+          for (const note of click.midiNotes ?? []) {
+            const noteBeat = beat + note.offsetMs * initialTempo;
+            const noteMs = timeAtBeat(noteBeat);
+            note.durationMs = timeAtBeat(noteBeat + note.durationMs * initialTempo) - noteMs;
+            note.offsetMs = noteMs - clickMs;
+          }
+          beat += click.delay * initialTempo;
+          click.delay = timeAtBeat(beat) - clickMs;
         }
       }
-
-      // Pass 2: attach MIDI notes and yield — each click gets its own portion of
-      // the sequencer (1/subdivisions beat-units). The accel function is evaluated
-      // at each note boundary so timing follows the curve exactly, even when
-      // multiple notes fall within a single subdivision click (e.g. subdivision=1
-      // with 16th notes).
-      const subBeatFraction = 1 / state.subdivisions;
-      const timeFnAtBeat = (beat: number): number => {
-        if (beat <= 0) return 0;
-        return timeFn({ thisClick: beat, totalClicks: totalBeats, initialTempo, finalTempo });
-      };
-      let accumBeat = 0;
-      for (let i = 0; i < state.accel.clicks.length; i++) {
-        const click = state.accel.clicks[i];
-        if (state.midiSequencers.length > 0) {
-          click.midiNotes = state.getMidiNotesForPortion(subBeatFraction, accumBeat, timeFnAtBeat);
-        }
-        accumBeat += subBeatFraction;
-        yield click;
-      }
+      yield* clicks;
     }
 
     state.accel.reset();

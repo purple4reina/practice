@@ -44,17 +44,9 @@ export class ClickState {
 
   // The notes that start during the next beat, at a steady tempo.
   getMidiNotesForBeat(beatMs: number): MidiNote[] {
-    return this.getMidiNotesForPortion(1, 0, beat => beat * beatMs);
-  }
-
-  getMidiNotesForPortion(
-    beatsToAdvance: number,
-    startBeat: number,
-    timeAtBeat: (beat: number) => number,
-  ): MidiNote[] {
     const result: MidiNote[] = [];
     for (const sequencer of this.midiSequencers) {
-      result.push(...sequencer.getNotesForPortion(beatsToAdvance, startBeat, timeAtBeat));
+      result.push(...sequencer.getNotesForPortion(1, 0, beat => beat * beatMs));
     }
     return result;
   }
@@ -69,8 +61,9 @@ export interface Click {
   midiNotes?: MidiNote[],
 }
 
-// Yields the click, or holds it if an accelerando is open: the Metronome block
-// that closes the accelerando works out the held clicks' timing.
+// Yields the click, or holds it if an accelerando is open. Held clicks are timed for
+// the steady tempo. The Metronome block that closes the accelerando retimes them and
+// their MIDI notes; if there is none, they play as they are.
 export function* emitClick(state: ClickState, click: Click): Generator<Click> {
   if (state.accel.enabled) {
     state.accel.clicks.push(click);
@@ -89,8 +82,7 @@ export function* beatClicks(state: ClickState, beats: number): Generator<Click> 
   const delay = 60 / bpm / subdivisions * 1000;
   for (let i = 0; i < beats; i++) {
     const level = state.getLevel();
-    // In an accelerando, the closing Metronome block adds the MIDI notes.
-    const midiNotes = state.accel.enabled ? undefined : state.getMidiNotesForBeat(beatMs);
+    const midiNotes = state.getMidiNotesForBeat(beatMs);
     yield* emitClick(state, { delay, level, started, recording, isBeat: true, midiNotes });
     for (let j = 1; j < subdivisions; j++) {
       yield* emitClick(state, { delay, level: 4, started, recording });
