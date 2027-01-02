@@ -8,6 +8,9 @@ type accelFunctionOpts = {
 export const accelFunctions = {
   linear: (opts: accelFunctionOpts): number => {
     const { thisClick, totalClicks, initialTempo, finalTempo } = opts;
+    if (Math.abs(finalTempo - initialTempo) < 1e-15) {
+      return thisClick / initialTempo;
+    }
     const totalTime = totalClicks / (initialTempo + (finalTempo - initialTempo) / 2)
     const A = (finalTempo - initialTempo) / 2 / totalTime;
     const B = initialTempo;

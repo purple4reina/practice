@@ -72,3 +72,15 @@ for (const funcName in tests) {
     }
   });
 }
+
+// A tempo that doesn't change gives evenly spaced clicks, whatever the curve.
+describe("equal tempos", () => {
+  const tempo = 60 / 60 / 1000;
+  for (const [funcName, accelFunction] of Object.entries(accelFunctions)) {
+    test(funcName, () => {
+      const times = [1, 2, 3, 4].map(thisClick =>
+        accelFunction({ thisClick, totalClicks: 4, initialTempo: tempo, finalTempo: tempo }));
+      times.forEach((time, i) => expect(time).toBeCloseTo((i + 1) * 1000, 5));
+    });
+  }
+});
