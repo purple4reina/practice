@@ -98,6 +98,7 @@ class WebAudioRecorderController {
   private clip: Clip | null = null;
   private addingBlock: CustomClicksBlock | null = null;
   private recording = false;
+  private gettingReady = false;  // record() was called, but isn't shown as recording yet
   private capturing = false;  // the microphone (and camera) setup has been started
   private addingClicksLabel = document.getElementById("adding-clicks-label") as HTMLElement;
 
@@ -332,6 +333,16 @@ class WebAudioRecorderController {
   }
 
   async record(): Promise<void> {
+    if (this.gettingReady) return;  // a second run would overwrite the first one's timers
+    this.gettingReady = true;
+    try {
+      await this.startRecording();
+    } finally {
+      this.gettingReady = false;
+    }
+  }
+
+  private async startRecording(): Promise<void> {
     this.stopAddClicks();
     this.cancelAutoPlay();
     this.recording = true;

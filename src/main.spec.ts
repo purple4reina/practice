@@ -125,6 +125,32 @@ test("switching while a recording is getting ready means it never starts", async
   expect(play).not.toHaveBeenCalled();
 });
 
+test("pressing record twice quickly starts one recording, and stopping it leaves no timers", async () => {
+  await load("auto-play=false");
+  const idleTimers = vi.getTimerCount();
+  click("record");
+  await vi.advanceTimersByTimeAsync(40);
+  click("record");
+  await vi.advanceTimersByTimeAsync(1000);  // still in the count-in
+  click("recording");
+  await vi.advanceTimersByTimeAsync(25);  // the metronome's last tick
+  expect(vi.getTimerCount()).toBe(idleTimers);
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(start).not.toHaveBeenCalled();
+});
+
+test("recording still works after a switch while one was getting ready", async () => {
+  await load("");
+  click("record");
+  await vi.advanceTimersByTimeAsync(50);
+  choose("basic");
+  await vi.advanceTimersByTimeAsync(1000);
+  choose("scientific");
+  click("record");
+  await vi.advanceTimersByTimeAsync(6000);
+  expect(start).toHaveBeenCalledTimes(1);
+});
+
 test("switching mid-recording ends it without auto-playing", async () => {
   await load("");
   click("record");
